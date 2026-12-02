@@ -3,8 +3,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Toaster, toast } from 'sonner'
 
 const fetchTodayCommits = vi.fn()
+const fetchCommitRange = vi.fn()
 const generateLog = vi.fn()
-vi.mock('@/lib/gitCommits', async (real) => ({ ...(await real<object>()), fetchTodayCommits: (...a: any[]) => fetchTodayCommits(...a) }))
+vi.mock('@/lib/gitCommits', async (real) => ({ ...(await real<object>()), fetchTodayCommits: (...a: any[]) => fetchTodayCommits(...a), fetchCommitRange: (...a: any[]) => fetchCommitRange(...a) }))
 vi.mock('@/lib/generateLog', async (real) => ({ ...(await real<object>()), generateLog: (...a: any[]) => generateLog(...a) }))
 
 import { GenerateLog } from './GenerateLog'
@@ -23,6 +24,7 @@ beforeEach(() => {
   toast.dismiss()
   localStorage.clear()
   fetchTodayCommits.mockReset().mockResolvedValue({ commits: [{ sha: 'a', message: 'm', files: [] }], trimmed: false })
+  fetchCommitRange.mockReset().mockResolvedValue({ commits: [{ sha: '456defa', message: 'm', files: [] }], trimmed: false })
   generateLog.mockReset().mockResolvedValue(TEXTS)
 })
 afterEach(() => vi.unstubAllGlobals())
@@ -49,6 +51,21 @@ describe('GenerateLog from a reminder (?generate=1)', () => {
 })
 
 describe('GenerateLog', () => {
+  it('generates from a selected repo and two commit hashes', async () => {
+    const repo = 'https://gitlab.example.com/team/second'
+    localStorage.setItem('generate.settings', JSON.stringify({ repos: [{ url: SETTINGS.repo, token: 'T' }, { url: repo, token: 'L' }], deepseekKey: 'K' }))
+    const onChange = ui()
+    fireEvent.click(screen.getByRole('button', { name: 'Rentang commit' }))
+    type(/^Repo$/, repo)
+    type(/Commit awal/, '123abcd')
+    type(/Commit akhir/, '456defa')
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }))
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith(TEXTS))
+    expect(fetchCommitRange).toHaveBeenCalledWith(expect.any(Object), { repo, base: '123abcd', head: '456defa' })
+    expect(fetchTodayCommits).not.toHaveBeenCalled()
+    expect(generateLog).toHaveBeenCalledWith(expect.any(Array), 'K', 'deepseek-flash', 'rentang commit yang dipilih')
+  })
+
   it('first click without settings opens the settings; Simpan saves them and generates', async () => {
     const onChange = ui()
     fireEvent.click(screen.getByRole('button', { name: 'Generate' }))

@@ -1,4 +1,4 @@
-// Today's commits by the user from one or more GitHub/GitLab repos, read straight from the browser.
+// The user's commits from GitHub/GitLab, read straight from the browser.
 // Only messages, file paths and +/− counts are kept: no code leaves this module.
 import { todayWIB } from './dailyLog'
 
@@ -12,6 +12,8 @@ type Result = { commits: GitCommit[]; trimmed: boolean; note?: string } | { erro
 const MAX_COMMITS = 30
 const MAX_BRANCHES = 20
 const GITLAB_PAGES = 5 // 500 commits a day is plenty
+const MAX_RANGE_COMMITS = 500
+const RANGE_TOO_LARGE = `Rentang terlalu besar (maksimal ${MAX_RANGE_COMMITS} commit). Pilih rentang yang lebih pendek.`
 const NOT_FOUND = 'Repo tidak ditemukan atau privat. Isi token akses.'
 
 export function repoLinks(s: Settings): RepoLink[] {
@@ -57,6 +59,7 @@ export function todayRangeWIB(now = new Date()): { since: string; until: string 
 
 /** Chosen days (YYYY-MM-DD, inclusive): 00:00 of the first to 24:00 of the last, Jakarta time. */
 export type Days = { from: string; until: string }
+export type CommitRange = { repo: string; base: string; head: string }
 export function rangeWIB(d: Days): { since: string; until: string } {
   const since = new Date(`${d.from}T00:00:00+07:00`)
   const end = new Date(new Date(`${d.until}T00:00:00+07:00`).getTime() + 86_400_000)
@@ -75,6 +78,17 @@ export function periodLabel(d: Days): string {
 class HttpError extends Error { constructor(public status: number) { super(String(status)) } }
 class NetError extends Error {}
 class BadAnswer extends Error {}
+
+export async function fetchCommitRange(s: Settings, { repo, base, head }: CommitRange): Promise<Result> {
+  const link = repoLinks(s).find((l) => l.url === repo)
+  if (!link) return { error: 'Pilih repo untuk rentang commit.' }
+  base = base.trim()
+  head = head.trim()
+  if (![base, head].every((sha) => /^[a-f\d]{7,40}$/i.test(sha))) {
+    return { error: 'Isi hash commit awal dan akhir (7–40 karakter heksadesimal).' }
+  }
+  return oneRepo(link, s.username, { base, head, when: 'dalam rentang commit' })
+}
 
 /** Every repo is read; one failing doesn't stop the others, and it is named in the note. */
 export async function fetchTodayCommits(s: Settings, now = new Date(), days?: Days): Promise<Result> {
@@ -128,7 +142,7 @@ async function oneRepo(link: RepoLink, username: string | undefined, span: Span)
   } catch (e) {
     if (e instanceof HttpError) {
       if (e.status === 401) return { error: 'Token akses ditolak. Periksa tokennya.' }
-      if (e.status === 404) return { error: NOT_FOUND }
+      if (e.status === 404) return { error: 'base' in span ? 'Repo atau hash commit tidak ditemukan. Periksa hash dan akses repo.' : NOT_FOUND }
       if (e.status === 403 || e.status === 429) return { error: 'Batas akses API tercapai. Coba lagi nanti atau isi token akses.' }
       return { error: `Gagal membaca repo (HTTP ${e.status}).` }
     }
@@ -138,7 +152,7 @@ async function oneRepo(link: RepoLink, username: string | undefined, span: Span)
 }
 
 type Get = (url: string, list?: boolean) => Promise<any>
-type Span = { since: string; until: string; when: string } // when: "hari ini" or "pada 10–12 Nov 2026"
+type Span = ({ since: string; until: string } | Pick<CommitRange, 'base' | 'head'>) & { when: string }
 type Who = { token?: string; username?: string }
 const q = (o: Record<string, string>) => new URLSearchParams(o).toString()
 
@@ -153,6 +167,38 @@ function pick<T>(all: T[], mine: (c: T) => boolean, who: string, when: string): 
 async function github(api: string, path: string, w: Who, get: Get, { when, ...range }: Span): Promise<Result> {
   const me = w.token ? await get(`${api}/user`) : { login: w.username }
   const ids = [me.login, me.email].filter(Boolean).map((x: string) => x.toLowerCase())
+  let list: any[]
+  let note: string | undefined
+  if ('base' in range) {
+    list = []
+    const url = `${api}/repos/${path}/compare/${range.base}...${range.head}?per_page=100`
+    for (let page = 1; ; page++) {
+      const batch = await get(`${url}&page=${page}`)
+      if (!Array.isArray(batch?.commits) || !Number.isInteger(batch.total_commits)) throw new BadAnswer()
+      if (batch.total_commits > MAX_RANGE_COMMITS) return { error: RANGE_TOO_LARGE }
+      list.push(...batch.commits)
+      if (list.length === batch.total_commits) break
+      if (batch.commits.length !== 100 || list.length > batch.total_commits) throw new BadAnswer()
+    }
+    list.reverse()
+  } else {
+    const result = await githubByDate(api, path, w, get, range)
+    list = result.list
+    note = result.note
+  }
+  // author is null when the commit email isn't linked to a GitHub account: the email still counts.
+  const isMine = (c: any) => [c.author?.login, c.commit?.author?.email].some((x) => x && ids.includes(String(x).toLowerCase()))
+  const p = pick(list.filter((c) => (c.parents?.length ?? 1) <= 1), isMine, me.login || me.email || 'Anda', when)
+  if ('error' in p) return p
+  const commits = await Promise.all(p.mine.map(async (c) => {
+    const d = await get(`${api}/repos/${path}/commits/${c.sha}`)
+    const files: GitFile[] = (d.files || []).map((f: any) => ({ path: f.filename, additions: f.additions, deletions: f.deletions }))
+    return { sha: c.sha, message: c.commit.message, files }
+  }))
+  return { commits, trimmed: p.trimmed, ...(note ? { note } : {}) }
+}
+
+async function githubByDate(api: string, path: string, w: Who, get: Get, range: { since: string; until: string }) {
   const info = await get(`${api}/repos/${path}`)
   const main: string = info.default_branch || 'main'
   // Without a token GitHub allows 60 requests an hour: read only the default branch.
@@ -169,16 +215,7 @@ async function github(api: string, path: string, w: Who, get: Get, { when, ...ra
     const list: any[] = await get(`${api}/repos/${path}/commits?sha=${encodeURIComponent(name)}&${q({ ...range, per_page: '100' })}`, true)
     for (const c of list) if ((c.parents?.length ?? 1) <= 1 && !seen.has(c.sha)) seen.set(c.sha, c)
   }
-  // author is null when the commit email isn't linked to a GitHub account: the email still counts.
-  const isMine = (c: any) => [c.author?.login, c.commit?.author?.email].some((x) => x && ids.includes(String(x).toLowerCase()))
-  const p = pick([...seen.values()], isMine, me.login || me.email || 'Anda', when)
-  if ('error' in p) return p
-  const commits = await Promise.all(p.mine.map(async (c) => {
-    const d = await get(`${api}/repos/${path}/commits/${c.sha}`)
-    const files: GitFile[] = (d.files || []).map((f: any) => ({ path: f.filename, additions: f.additions, deletions: f.deletions }))
-    return { sha: c.sha, message: c.commit.message, files }
-  }))
-  return { commits, trimmed: p.trimmed, ...(note ? { note } : {}) }
+  return { list: [...seen.values()], note }
 }
 
 /** + and − lines of a GitLab diff: ---/+++ are file headers only before the first @@; after it every line counts. */
@@ -196,8 +233,12 @@ async function gitlab(api: string, path: string, w: Who, get: Get, { when, ...ra
   const ids = [me.username, me.name, me.email, me.commit_email, me.public_email].filter(Boolean).map((x: string) => x.toLowerCase())
   await get(proj)
   const list: any[] = []
-  for (let page = 1; page <= GITLAB_PAGES; page++) {
-    const batch: any[] = await get(`${proj}/repository/commits?${q({ ...(page > 1 ? { page: String(page) } : {}), all: 'true', ...range, per_page: '100' })}`, true)
+  const byCommit = 'base' in range
+  const query: Record<string, string> = byCommit ? { ref_name: `${range.base}..${range.head}` } : { all: 'true', ...range }
+  const pages = byCommit ? MAX_RANGE_COMMITS / 100 + 1 : GITLAB_PAGES
+  for (let page = 1; page <= pages; page++) {
+    const batch: any[] = await get(`${proj}/repository/commits?${q({ ...(page > 1 ? { page: String(page) } : {}), ...query, per_page: '100' })}`, true)
+    if (byCommit && list.length + batch.length > MAX_RANGE_COMMITS) return { error: RANGE_TOO_LARGE }
     list.push(...batch)
     if (batch.length < 100) break
   }

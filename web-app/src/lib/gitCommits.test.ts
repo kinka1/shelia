@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fetchTodayCommits, parseRepo, todayRangeWIB, tokenUrl } from './gitCommits'
+import { fetchCommitRange, fetchTodayCommits, parseRepo, todayRangeWIB, tokenUrl } from './gitCommits'
 
 const NOW = new Date('2026-11-17T10:00:00Z')
 const ok = (b: unknown) => new Response(JSON.stringify(b))
@@ -22,6 +22,62 @@ const ghCommit = (sha: string, login: string, email: string, parents = 1, messag
 })
 
 afterEach(() => vi.unstubAllGlobals())
+
+describe('fetchCommitRange', () => {
+  const repo = 'https://github.com/o/r'
+  const base = '123abcd', head = '456defa'
+  const settings = { repos: [{ url: 'https://github.com/o/other' }, { url: repo, token: 'T' }], deepseekKey: 'K' }
+
+  it('reads all comparison pages in the selected GitHub repo and keeps only the user’s non-merge commits', async () => {
+    const compare = `${gh}/repos/o/r/compare/${base}...${head}?per_page=100&page=`
+    const f = serve({
+      [`${gh}/user`]: { login: 'budi' },
+      [`${compare}1`]: { total_commits: 101, commits: [
+        ghCommit('old', 'budi', 'b@x.id'), ghCommit('merge', 'budi', 'b@x.id', 2),
+        ...Array.from({ length: 98 }, (_, i) => ghCommit(`other${i}`, 'ani', 'a@x.id')),
+      ] },
+      [`${compare}2`]: { total_commits: 101, commits: [ghCommit(head, 'budi', 'b@x.id')] },
+      [`${gh}/repos/o/r/commits/`]: { files: [] },
+    })
+    const result = await fetchCommitRange(settings, { repo, base: ` ${base} `, head })
+    expect(result).toMatchObject({ commits: [{ sha: head, repo: 'o/r' }, { sha: 'old', repo: 'o/r' }], trimmed: false })
+    expect(f.mock.calls.map(([url]) => url)).toEqual([
+      `${gh}/user`, `${compare}1`, `${compare}2`, `${gh}/repos/o/r/commits/${head}`, `${gh}/repos/o/r/commits/old`,
+    ])
+  })
+
+  it('uses a direct revision range for GitLab without date or all-branch filters', async () => {
+    const repo = 'https://gitlab.example.com/a/b'
+    const api = 'https://gitlab.example.com/api/v4'
+    const proj = `${api}/projects/a%2Fb`
+    const url = `${proj}/repository/commits?ref_name=${base}..${head}&per_page=100`
+    const f = serve({
+      [`${api}/user`]: { username: 'budi' },
+      [proj]: {},
+      [url]: [{ id: head, message: 'fix', author_name: 'budi', parent_ids: [base] }],
+      [`${proj}/repository/commits/${head}/diff`]: [{ new_path: 'file.ts', diff: '+new' }],
+    })
+    expect(await fetchCommitRange({ repo, token: 'T', deepseekKey: 'K' }, { repo, base, head })).toEqual({
+      commits: [{ sha: head, repo: 'a/b', message: 'fix', files: [{ path: 'file.ts', additions: 1, deletions: 0 }] }], trimmed: false,
+    })
+    expect(f.mock.calls.map(([u]) => u)).toContain(url)
+  })
+
+  it('rejects invalid hashes before contacting the provider', async () => {
+    const f = serve({})
+    expect(await fetchCommitRange(settings, { repo, base: '../main', head })).toMatchObject({ error: expect.stringContaining('hash commit') })
+    expect(f).not.toHaveBeenCalled()
+  })
+
+  it('rejects a comparison beyond the scan limit instead of generating from partial results', async () => {
+    const f = serve({
+      [`${gh}/user`]: { login: 'budi' },
+      [`${gh}/repos/o/r/compare/${base}...${head}`]: { total_commits: 501, commits: [] },
+    })
+    expect(await fetchCommitRange(settings, { repo, base, head })).toMatchObject({ error: expect.stringContaining('500 commit') })
+    expect(f).toHaveBeenCalledTimes(2)
+  })
+})
 
 describe('todayRangeWIB', () => {
   it('is midnight to midnight in Jakarta', () => {

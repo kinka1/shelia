@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { fetchTodayCommits, periodLabel, repoLinks, tokenUrl, type Days, type RepoLink, type Settings } from '@/lib/gitCommits'
+import { fetchCommitRange, fetchTodayCommits, parseRepo, periodLabel, repoLinks, tokenUrl, type CommitRange, type Days, type RepoLink, type Settings } from '@/lib/gitCommits'
 import { todayWIB } from '@/lib/dailyLog'
 import { DEFAULT_MODEL, MODELS, generateLog, type LogTexts } from '@/lib/generateLog'
 
@@ -41,7 +41,7 @@ function checkDays(d: Days, today: string): string {
 
 const complete = (f: Form) => !!f.deepseekKey.trim() && f.repos.every((r) => r.url.trim() && r.token?.trim())
 
-/** Generate fills the three texts from today's commits; the user reviews before sending. */
+/** Generate fills the three texts from selected commits; the user reviews before sending. */
 export function GenerateLog({ value, onChange, onBusy }: { value: LogTexts; onChange: (v: LogTexts) => void; onBusy?: (busy: boolean) => void }) {
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState<Form>(BLANK)
@@ -54,8 +54,13 @@ export function GenerateLog({ value, onChange, onBusy }: { value: LogTexts; onCh
   const [note, setNote] = useState('')
   const running = useRef(false)
   const today = todayWIB()
-  const [ranged, setRanged] = useState(false) // Pilih tanggal: generate from a from–until range instead of today
+  const [mode, setMode] = useState<'today' | 'date' | 'commit'>('today')
   const [days, setDays] = useState<Days>({ from: today, until: today })
+  const [range, setRange] = useState<CommitRange>({ repo: '', base: '', head: '' })
+  const repos = saved ? repoLinks(saved) : []
+  const selectedRepo = (links: RepoLink[]) => range.repo
+    ? links.find((r) => r.url === range.repo)?.url ?? ''
+    : links[0]?.url ?? ''
   useEffect(() => { onBusy?.(busy) }, [busy, onBusy])
   // A reminder click opens the page with ?generate=1: generate once, only into empty fields.
   useEffect(() => {
@@ -73,28 +78,31 @@ export function GenerateLog({ value, onChange, onBusy }: { value: LogTexts; onCh
     setFormErr(''); setTried(false); setShow(false); setOpen(true)
   }
 
-  async function run(s: Settings, d?: Days) {
+  async function run(s: Settings, selection?: Days | CommitRange) {
     if (running.current) return
     running.current = true; setBusy(true); setErr(''); setNote('')
     const before = value
     try {
-      const c = d ? await fetchTodayCommits(s, new Date(), d) : await fetchTodayCommits(s)
+      const c = !selection ? await fetchTodayCommits(s)
+        : 'base' in selection ? await fetchCommitRange(s, selection)
+        : await fetchTodayCommits(s, new Date(), selection)
       if ('error' in c) return setErr(c.error)
       setNote([c.note, c.trimmed && 'Hanya 30 commit pertama dipakai'].filter(Boolean).join('\n'))
-      const onlyToday = !d || (d.from === today && d.until === today)
-      const t = onlyToday
-        ? await generateLog(c.commits, s.deepseekKey, s.model ?? DEFAULT_MODEL)
-        : await generateLog(c.commits, s.deepseekKey, s.model ?? DEFAULT_MODEL, periodLabel(d))
+      const period = !selection ? undefined
+        : 'base' in selection ? 'rentang commit yang dipilih'
+        : selection.from === today && selection.until === today ? undefined : periodLabel(selection)
+      const args = [c.commits, s.deepseekKey, s.model ?? DEFAULT_MODEL] as const
+      const t = period ? await generateLog(...args, period) : await generateLog(...args)
       if ('error' in t) return setErr(t.error)
       onChange(t)
       toast.success(`Dibuat dari ${c.commits.length} commit. Periksa sebelum mengirim.`, { action: { label: 'Batalkan', onClick: () => onChange(before) } })
     } finally { running.current = false; setBusy(false) }
   }
 
-  function generate() {
-    const s = getGenSettings()
+  function generate(s = getGenSettings()) {
     if (!s) return openSettings()
-    if (!ranged) return void run(s)
+    if (mode === 'today') return void run(s)
+    if (mode === 'commit') return void run(s, { ...range, repo: selectedRepo(repoLinks(s)) })
     const e = checkDays(days, today)
     if (e) return setErr(e)
     void run(s, days)
@@ -104,7 +112,7 @@ export function GenerateLog({ value, onChange, onBusy }: { value: LogTexts; onCh
     setTried(true)
     if (!complete(form)) return setFormErr('Lengkapi semua isian yang wajib.')
     const s: Settings = { repos: form.repos.map((r) => ({ url: r.url.trim(), token: r.token!.trim() })), deepseekKey: form.deepseekKey.trim(), model: form.model }
-    setGenSettings(s); setSaved(s); setOpen(false); void run(s)
+    setGenSettings(s); setSaved(s); setOpen(false); generate(s)
   }
 
   const setRepo = (i: number, patch: Partial<RepoLink>) =>
@@ -126,18 +134,20 @@ export function GenerateLog({ value, onChange, onBusy }: { value: LogTexts; onCh
 
   return (
     <div className="mb-3 flex flex-wrap items-center gap-2">
-      <Button type="button" variant="outline" size="sm" className={SMALL} disabled={busy} onClick={generate}>
+      <Button type="button" variant="outline" size="sm" className={SMALL} disabled={busy} onClick={() => generate()}>
         {busy ? 'Membuat…' : 'Generate'}
       </Button>
-      <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" aria-expanded={ranged} disabled={busy}
-        onClick={() => { setRanged(!ranged); setErr('') }}>{ranged ? 'Hari ini saja' : 'Pilih tanggal'}</Button>
+      <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" aria-expanded={mode === 'date'} disabled={busy}
+        onClick={() => { setMode(mode === 'date' ? 'today' : 'date'); setErr(''); setNote('') }}>{mode === 'date' ? 'Hari ini saja' : 'Pilih tanggal'}</Button>
+      <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" aria-expanded={mode === 'commit'} disabled={busy}
+        onClick={() => { setMode(mode === 'commit' ? 'today' : 'commit'); setErr(''); setNote('') }}>{mode === 'commit' ? 'Hari ini saja' : 'Rentang commit'}</Button>
       <Button type="button" variant="ghost" size="icon" className="size-6" aria-label="Pengaturan Generate" onClick={openSettings}>
         <Settings2 className="size-3.5" />
       </Button>
       {saved
-        ? <span className="text-xs text-success-ink">Diatur · {repoLinks(saved).length} repo</span>
+        ? <span className="text-xs text-success-ink">Diatur · {repos.length} repo</span>
         : <span className="text-xs text-warning-ink">Belum diatur</span>}
-      {ranged && (
+      {mode === 'date' && (
         <div className="flex w-full flex-wrap items-end gap-2">
           {(['from', 'until'] as const).map((k) => (
             <div key={k} className="flex flex-col gap-1">
@@ -147,6 +157,27 @@ export function GenerateLog({ value, onChange, onBusy }: { value: LogTexts; onCh
             </div>
           ))}
           <span className="pb-2 text-xs text-muted-foreground">Paling lama {MAX_DAYS} hari.</span>
+        </div>
+      )}
+      {mode === 'commit' && (
+        <div className="flex w-full flex-wrap items-end gap-2" role="group" aria-label="Rentang commit">
+          {repos.length > 0 && (
+            <div className="flex min-w-0 max-w-full flex-col gap-1">
+              <Label htmlFor="gen-range-repo" className="text-xs font-semibold text-muted-foreground">Repo</Label>
+              <select id="gen-range-repo" className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs" disabled={busy}
+                value={selectedRepo(repos)} onChange={(e) => { setRange({ repo: e.target.value, base: '', head: '' }); setErr(''); setNote('') }}>
+                <option value="" disabled>Pilih repo</option>
+                {repos.map((r, i) => <option key={i} value={r.url}>{parseRepo(r.url)?.path ?? r.url}</option>)}
+              </select>
+            </div>
+          )}
+          {(['base', 'head'] as const).map((k) => (
+            <div key={k} className="flex min-w-0 max-w-full flex-col gap-1">
+              <Label htmlFor={`gen-${k}`} className="text-xs font-semibold text-muted-foreground">{k === 'base' ? 'Commit awal (di luar rentang)' : 'Commit akhir (masuk rentang)'}</Label>
+              <Input id={`gen-${k}`} className="h-8 w-44 max-w-full font-mono text-xs" placeholder="Hash commit" autoComplete="off" spellCheck={false}
+                disabled={busy} value={range[k]} onChange={(e) => { setRange({ ...range, repo: selectedRepo(repos), [k]: e.target.value }); setErr(''); setNote('') }} />
+            </div>
+          ))}
         </div>
       )}
       {note && <p className="w-full whitespace-pre-line text-xs text-warning-ink">{note}</p>}
