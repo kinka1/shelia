@@ -79,15 +79,22 @@ class HttpError extends Error { constructor(public status: number) { super(Strin
 class NetError extends Error {}
 class BadAnswer extends Error {}
 
-export async function fetchCommitRange(s: Settings, { repo, base, head }: CommitRange): Promise<Result> {
-  const link = repoLinks(s).find((l) => l.url === repo)
-  if (!link) return { error: 'Pilih repo untuk rentang commit.' }
-  base = base.trim()
-  head = head.trim()
-  if (![base, head].every((sha) => /^[a-f\d]{7,40}$/i.test(sha))) {
-    return { error: 'Isi hash commit awal dan akhir (7–40 karakter heksadesimal).' }
+export async function fetchCommitRanges(s: Settings, ranges: CommitRange[]): Promise<Result> {
+  const selected = new Map(ranges.map(({ repo, base, head }) => [repo, { base: base.trim(), head: head.trim() }]))
+  if (!selected.size) return { error: 'Isi rentang commit untuk minimal satu repo.' }
+  const links = repoLinks(s)
+  const repos: { link: RepoLink; span: Span }[] = []
+  const when = 'dalam rentang commit'
+  for (const [url, range] of selected) {
+    const link = links.find((l) => l.url === url)
+    if (!link) return { error: 'Pilih repo yang sudah diatur untuk rentang commit.' }
+    if (![range.base, range.head].every((sha) => /^[a-f\d]{7,40}$/i.test(sha))) {
+      const name = parseRepo(url)?.path ?? url
+      return { error: `${name}: Isi hash commit awal dan akhir (7–40 karakter heksadesimal).` }
+    }
+    repos.push({ link, span: { ...range, when } })
   }
-  return oneRepo(link, s.username, { base, head, when: 'dalam rentang commit' })
+  return fetchRepos(repos, s.username, when, true)
 }
 
 /** Every repo is read; one failing doesn't stop the others, and it is named in the note. */
@@ -95,11 +102,15 @@ export async function fetchTodayCommits(s: Settings, now = new Date(), days?: Da
   const today = todayWIB(now)
   const d = days ?? { from: today, until: today }
   const span: Span = { ...rangeWIB(d), when: d.from === today && d.until === today ? 'hari ini' : `pada ${periodLabel(d)}` }
-  const NO_COMMITS = `Tidak ada commit ${span.when}`
   const links = repoLinks(s)
   if (!links.length) return { error: 'Isi minimal satu link repo.' }
-  const results = await Promise.all(links.map(async (l) => ({ label: parseRepo(l.url)?.path ?? l.url, r: await oneRepo(l, s.username, span) })))
-  const label = (x: { label: string }, msg: string) => (links.length > 1 ? `${x.label}: ${msg}` : msg)
+  return fetchRepos(links.map((link) => ({ link, span })), s.username, span.when)
+}
+
+async function fetchRepos(repos: { link: RepoLink; span: Span }[], username: string | undefined, when: string, balance = false): Promise<Result> {
+  const NO_COMMITS = `Tidak ada commit ${when}`
+  const results = await Promise.all(repos.map(async ({ link, span }) => ({ label: parseRepo(link.url)?.path ?? link.url, r: await oneRepo(link, username, span) })))
+  const label = (x: { label: string }, msg: string) => (repos.length > 1 ? `${x.label}: ${msg}` : msg)
   const ok = results.filter((x) => 'commits' in x.r)
   const quiet = (m: string) => m === NO_COMMITS || m.startsWith('Ada ') // not failures: just nothing of yours in the period
   const failed = results.filter((x) => 'error' in x.r && !quiet(x.r.error))
@@ -108,7 +119,11 @@ export async function fetchTodayCommits(s: Settings, now = new Date(), days?: Da
     const others = results.filter((x) => (x.r as { error: string }).error.startsWith('Ada '))
     return { error: others.length ? others.map((x) => label(x, (x.r as { error: string }).error)).join('\n') : NO_COMMITS }
   }
-  const all = ok.flatMap((x) => (x.r as { commits: GitCommit[] }).commits)
+  const groups = ok.map((x) => (x.r as { commits: GitCommit[] }).commits)
+  // Take one commit per repo per pass so a large range cannot crowd out other repos.
+  const all = balance
+    ? Array.from({ length: MAX_COMMITS }, (_, i) => groups.flatMap((commits) => commits.slice(i, i + 1))).flat()
+    : groups.flat()
   const notes = [
     ...ok.map((x) => (x.r as { note?: string }).note && label(x, (x.r as { note: string }).note)),
     ...failed.map((x) => label(x, (x.r as { error: string }).error)),

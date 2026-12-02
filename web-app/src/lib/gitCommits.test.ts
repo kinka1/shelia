@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fetchCommitRange, fetchTodayCommits, parseRepo, todayRangeWIB, tokenUrl } from './gitCommits'
+import { fetchCommitRanges, fetchTodayCommits, parseRepo, todayRangeWIB, tokenUrl } from './gitCommits'
 
 const NOW = new Date('2026-11-17T10:00:00Z')
 const ok = (b: unknown) => new Response(JSON.stringify(b))
@@ -23,7 +23,7 @@ const ghCommit = (sha: string, login: string, email: string, parents = 1, messag
 
 afterEach(() => vi.unstubAllGlobals())
 
-describe('fetchCommitRange', () => {
+describe('fetchCommitRanges', () => {
   const repo = 'https://github.com/o/r'
   const base = '123abcd', head = '456defa'
   const settings = { repos: [{ url: 'https://github.com/o/other' }, { url: repo, token: 'T' }], deepseekKey: 'K' }
@@ -39,7 +39,7 @@ describe('fetchCommitRange', () => {
       [`${compare}2`]: { total_commits: 101, commits: [ghCommit(head, 'budi', 'b@x.id')] },
       [`${gh}/repos/o/r/commits/`]: { files: [] },
     })
-    const result = await fetchCommitRange(settings, { repo, base: ` ${base} `, head })
+    const result = await fetchCommitRanges(settings, [{ repo, base: ` ${base} `, head }])
     expect(result).toMatchObject({ commits: [{ sha: head, repo: 'o/r' }, { sha: 'old', repo: 'o/r' }], trimmed: false })
     expect(f.mock.calls.map(([url]) => url)).toEqual([
       `${gh}/user`, `${compare}1`, `${compare}2`, `${gh}/repos/o/r/commits/${head}`, `${gh}/repos/o/r/commits/old`,
@@ -57,15 +57,17 @@ describe('fetchCommitRange', () => {
       [url]: [{ id: head, message: 'fix', author_name: 'budi', parent_ids: [base] }],
       [`${proj}/repository/commits/${head}/diff`]: [{ new_path: 'file.ts', diff: '+new' }],
     })
-    expect(await fetchCommitRange({ repo, token: 'T', deepseekKey: 'K' }, { repo, base, head })).toEqual({
+    expect(await fetchCommitRanges({ repo, token: 'T', deepseekKey: 'K' }, [{ repo, base, head }])).toEqual({
       commits: [{ sha: head, repo: 'a/b', message: 'fix', files: [{ path: 'file.ts', additions: 1, deletions: 0 }] }], trimmed: false,
     })
     expect(f.mock.calls.map(([u]) => u)).toContain(url)
   })
 
-  it('rejects invalid hashes before contacting the provider', async () => {
+  it('rejects a half-filled range before contacting any provider', async () => {
     const f = serve({})
-    expect(await fetchCommitRange(settings, { repo, base: '../main', head })).toMatchObject({ error: expect.stringContaining('hash commit') })
+    expect(await fetchCommitRanges(settings, [
+      { repo, base, head }, { repo: settings.repos[0].url, base, head: '' },
+    ])).toMatchObject({ error: expect.stringContaining('o/other: Isi hash commit') })
     expect(f).not.toHaveBeenCalled()
   })
 
@@ -74,8 +76,33 @@ describe('fetchCommitRange', () => {
       [`${gh}/user`]: { login: 'budi' },
       [`${gh}/repos/o/r/compare/${base}...${head}`]: { total_commits: 501, commits: [] },
     })
-    expect(await fetchCommitRange(settings, { repo, base, head })).toMatchObject({ error: expect.stringContaining('500 commit') })
+    expect(await fetchCommitRanges(settings, [{ repo, base, head }])).toMatchObject({ error: expect.stringContaining('500 commit') })
     expect(f).toHaveBeenCalledTimes(2)
+  })
+
+  it('combines ranges across providers, keeps each under the shared result limit, and names failed repos', async () => {
+    const gitlab = 'https://gitlab.com/team/repo'
+    const proj = 'https://gitlab.com/api/v4/projects/team%2Frepo'
+    const f = serve({
+      [`${gh}/user`]: { login: 'budi' },
+      [`${gh}/repos/o/r/compare/${base}...${head}`]: {
+        total_commits: 30, commits: Array.from({ length: 30 }, (_, i) => ghCommit(`c${i}`, 'budi', 'b@x.id')),
+      },
+      [`${gh}/repos/o/r/commits/`]: { files: [] },
+      'https://gitlab.com/api/v4/user': { username: 'budi' },
+      [proj]: {},
+      [`${proj}/repository/commits?ref_name=abcd123..defa456`]: [{ id: 'defa456', message: 'fix', author_name: 'budi' }],
+      [`${proj}/repository/commits/defa456/diff`]: [],
+    })
+    const result = await fetchCommitRanges({ ...settings, repos: [...settings.repos, { url: gitlab, token: 'L' }] }, [
+      { repo, base, head }, { repo: gitlab, base: 'abcd123', head: 'defa456' }, { repo: settings.repos[0].url, base, head },
+    ])
+    expect(result).toMatchObject({ trimmed: true, note: expect.stringContaining('o/other:') })
+    if ('error' in result) throw new Error(result.error)
+    expect(result.commits).toHaveLength(30)
+    expect(result.commits[1]).toMatchObject({ repo: 'team/repo', sha: 'defa456' })
+    const gitlabCall = f.mock.calls.find(([url]) => url.includes('ref_name='))
+    expect(gitlabCall?.[1]?.headers).toEqual({ 'PRIVATE-TOKEN': 'L' })
   })
 })
 

@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { fetchCommitRange, fetchTodayCommits, parseRepo, periodLabel, repoLinks, tokenUrl, type CommitRange, type Days, type RepoLink, type Settings } from '@/lib/gitCommits'
+import { fetchCommitRanges, fetchTodayCommits, parseRepo, periodLabel, repoLinks, tokenUrl, type CommitRange, type Days, type RepoLink, type Settings } from '@/lib/gitCommits'
 import { todayWIB } from '@/lib/dailyLog'
 import { DEFAULT_MODEL, MODELS, generateLog, type LogTexts } from '@/lib/generateLog'
 
@@ -56,11 +56,8 @@ export function GenerateLog({ value, onChange, onBusy }: { value: LogTexts; onCh
   const today = todayWIB()
   const [mode, setMode] = useState<'today' | 'date' | 'commit'>('today')
   const [days, setDays] = useState<Days>({ from: today, until: today })
-  const [range, setRange] = useState<CommitRange>({ repo: '', base: '', head: '' })
+  const [ranges, setRanges] = useState(new Map<string, CommitRange>())
   const repos = saved ? repoLinks(saved) : []
-  const selectedRepo = (links: RepoLink[]) => range.repo
-    ? links.find((r) => r.url === range.repo)?.url ?? ''
-    : links[0]?.url ?? ''
   useEffect(() => { onBusy?.(busy) }, [busy, onBusy])
   // A reminder click opens the page with ?generate=1: generate once, only into empty fields.
   useEffect(() => {
@@ -78,18 +75,18 @@ export function GenerateLog({ value, onChange, onBusy }: { value: LogTexts; onCh
     setFormErr(''); setTried(false); setShow(false); setOpen(true)
   }
 
-  async function run(s: Settings, selection?: Days | CommitRange) {
+  async function run(s: Settings, selection?: Days | CommitRange[]) {
     if (running.current) return
     running.current = true; setBusy(true); setErr(''); setNote('')
     const before = value
     try {
       const c = !selection ? await fetchTodayCommits(s)
-        : 'base' in selection ? await fetchCommitRange(s, selection)
+        : Array.isArray(selection) ? await fetchCommitRanges(s, selection)
         : await fetchTodayCommits(s, new Date(), selection)
       if ('error' in c) return setErr(c.error)
       setNote([c.note, c.trimmed && 'Hanya 30 commit pertama dipakai'].filter(Boolean).join('\n'))
       const period = !selection ? undefined
-        : 'base' in selection ? 'rentang commit yang dipilih'
+        : Array.isArray(selection) ? 'rentang commit yang dipilih'
         : selection.from === today && selection.until === today ? undefined : periodLabel(selection)
       const args = [c.commits, s.deepseekKey, s.model ?? DEFAULT_MODEL] as const
       const t = period ? await generateLog(...args, period) : await generateLog(...args)
@@ -102,7 +99,14 @@ export function GenerateLog({ value, onChange, onBusy }: { value: LogTexts; onCh
   function generate(s = getGenSettings()) {
     if (!s) return openSettings()
     if (mode === 'today') return void run(s)
-    if (mode === 'commit') return void run(s, { ...range, repo: selectedRepo(repoLinks(s)) })
+    if (mode === 'commit') {
+      const configured = new Set(repoLinks(s).map((r) => r.url))
+      const selected = [...configured].flatMap((url) => {
+        const range = ranges.get(url)
+        return range && (range.base.trim() || range.head.trim()) ? [range] : []
+      })
+      return void run(s, selected)
+    }
     const e = checkDays(days, today)
     if (e) return setErr(e)
     void run(s, days)
@@ -112,6 +116,8 @@ export function GenerateLog({ value, onChange, onBusy }: { value: LogTexts; onCh
     setTried(true)
     if (!complete(form)) return setFormErr('Lengkapi semua isian yang wajib.')
     const s: Settings = { repos: form.repos.map((r) => ({ url: r.url.trim(), token: r.token!.trim() })), deepseekKey: form.deepseekKey.trim(), model: form.model }
+    const configured = new Set(repoLinks(s).map((r) => r.url))
+    setRanges((current) => new Map([...current].filter(([url]) => configured.has(url))))
     setGenSettings(s); setSaved(s); setOpen(false); generate(s)
   }
 
@@ -159,25 +165,25 @@ export function GenerateLog({ value, onChange, onBusy }: { value: LogTexts; onCh
           <span className="pb-2 text-xs text-muted-foreground">Paling lama {MAX_DAYS} hari.</span>
         </div>
       )}
-      {mode === 'commit' && (
-        <div className="flex w-full flex-wrap items-end gap-2" role="group" aria-label="Rentang commit">
-          {repos.length > 0 && (
-            <div className="flex min-w-0 max-w-full flex-col gap-1">
-              <Label htmlFor="gen-range-repo" className="text-xs font-semibold text-muted-foreground">Repo</Label>
-              <select id="gen-range-repo" className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs" disabled={busy}
-                value={selectedRepo(repos)} onChange={(e) => { setRange({ repo: e.target.value, base: '', head: '' }); setErr(''); setNote('') }}>
-                <option value="" disabled>Pilih repo</option>
-                {repos.map((r, i) => <option key={i} value={r.url}>{parseRepo(r.url)?.path ?? r.url}</option>)}
-              </select>
-            </div>
-          )}
-          {(['base', 'head'] as const).map((k) => (
-            <div key={k} className="flex min-w-0 max-w-full flex-col gap-1">
-              <Label htmlFor={`gen-${k}`} className="text-xs font-semibold text-muted-foreground">{k === 'base' ? 'Commit awal (di luar rentang)' : 'Commit akhir (masuk rentang)'}</Label>
-              <Input id={`gen-${k}`} className="h-8 w-44 max-w-full font-mono text-xs" placeholder="Hash commit" autoComplete="off" spellCheck={false}
-                disabled={busy} value={range[k]} onChange={(e) => { setRange({ ...range, repo: selectedRepo(repos), [k]: e.target.value }); setErr(''); setNote('') }} />
-            </div>
-          ))}
+      {mode === 'commit' && repos.length > 0 && (
+        <div className="flex w-full flex-col gap-2" role="group" aria-label="Rentang commit">
+          {repos.length > 1 && <p className="text-xs text-muted-foreground">Isi kedua hash untuk setiap repo yang ingin dipakai. Kosongkan repo yang ingin dilewati.</p>}
+          {Array.from(new Set(repos.map((r) => r.url))).map((url, i) => {
+            const repo = parseRepo(url)
+            const range = ranges.get(url) ?? { repo: url, base: '', head: '' }
+            return (
+              <fieldset key={url} className="flex min-w-0 flex-wrap items-end gap-2 rounded-md border px-2 pb-2">
+                <legend className="max-w-full break-all px-1 text-xs font-semibold">{repo ? `${repo.host}/${repo.path}` : url}</legend>
+                {(['base', 'head'] as const).map((k) => (
+                  <div key={k} className="flex min-w-0 max-w-full flex-col gap-1">
+                    <Label htmlFor={`gen-${k}-${i}`} className="text-xs font-semibold text-muted-foreground">{k === 'base' ? 'Commit awal (di luar rentang)' : 'Commit akhir (masuk rentang)'}</Label>
+                    <Input id={`gen-${k}-${i}`} className="h-8 w-44 max-w-full font-mono text-xs" placeholder="Hash commit" autoComplete="off" spellCheck={false}
+                      disabled={busy} value={range[k]} onChange={(e) => { setRanges(new Map(ranges).set(url, { ...range, [k]: e.target.value })); setErr(''); setNote('') }} />
+                  </div>
+                ))}
+              </fieldset>
+            )
+          })}
         </div>
       )}
       {note && <p className="w-full whitespace-pre-line text-xs text-warning-ink">{note}</p>}
@@ -237,7 +243,7 @@ export function GenerateLog({ value, onChange, onBusy }: { value: LogTexts; onCh
             {formErr && <p role="alert" className="text-xs text-destructive-ink">{formErr}</p>}
           </div>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => { clearGenSettings(); setSaved(null); setForm(BLANK); setOpen(false) }}>Hapus semua</Button>
+            <Button type="button" variant="ghost" onClick={() => { clearGenSettings(); setSaved(null); setRanges(new Map()); setForm(BLANK); setOpen(false) }}>Hapus semua</Button>
             <Button type="button" onClick={save}>Simpan</Button>
           </DialogFooter>
         </DialogContent>

@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Toaster, toast } from 'sonner'
 
 const fetchTodayCommits = vi.fn()
-const fetchCommitRange = vi.fn()
+const fetchCommitRanges = vi.fn()
 const generateLog = vi.fn()
-vi.mock('@/lib/gitCommits', async (real) => ({ ...(await real<object>()), fetchTodayCommits: (...a: any[]) => fetchTodayCommits(...a), fetchCommitRange: (...a: any[]) => fetchCommitRange(...a) }))
+vi.mock('@/lib/gitCommits', async (real) => ({ ...(await real<object>()), fetchTodayCommits: (...a: any[]) => fetchTodayCommits(...a), fetchCommitRanges: (...a: any[]) => fetchCommitRanges(...a) }))
 vi.mock('@/lib/generateLog', async (real) => ({ ...(await real<object>()), generateLog: (...a: any[]) => generateLog(...a) }))
 
 import { GenerateLog } from './GenerateLog'
@@ -24,7 +24,7 @@ beforeEach(() => {
   toast.dismiss()
   localStorage.clear()
   fetchTodayCommits.mockReset().mockResolvedValue({ commits: [{ sha: 'a', message: 'm', files: [] }], trimmed: false })
-  fetchCommitRange.mockReset().mockResolvedValue({ commits: [{ sha: '456defa', message: 'm', files: [] }], trimmed: false })
+  fetchCommitRanges.mockReset().mockResolvedValue({ commits: [{ sha: '456defa', message: 'm', files: [] }], trimmed: false })
   generateLog.mockReset().mockResolvedValue(TEXTS)
 })
 afterEach(() => vi.unstubAllGlobals())
@@ -51,17 +51,23 @@ describe('GenerateLog from a reminder (?generate=1)', () => {
 })
 
 describe('GenerateLog', () => {
-  it('generates from a selected repo and two commit hashes', async () => {
+  it('generates once from two repo-specific ranges and skips blank repos', async () => {
     const repo = 'https://gitlab.example.com/team/second'
-    localStorage.setItem('generate.settings', JSON.stringify({ repos: [{ url: SETTINGS.repo, token: 'T' }, { url: repo, token: 'L' }], deepseekKey: 'K' }))
+    const repos = [{ url: SETTINGS.repo, token: 'T' }, { url: repo, token: 'L' }, { url: 'https://github.com/o/unused', token: 'U' }]
+    localStorage.setItem('generate.settings', JSON.stringify({ repos, deepseekKey: 'K' }))
     const onChange = ui()
     fireEvent.click(screen.getByRole('button', { name: 'Rentang commit' }))
-    type(/^Repo$/, repo)
-    type(/Commit awal/, '123abcd')
-    type(/Commit akhir/, '456defa')
+    const first = within(screen.getByRole('group', { name: 'github.com/o/r' }))
+    const second = within(screen.getByRole('group', { name: 'gitlab.example.com/team/second' }))
+    fireEvent.change(first.getByLabelText(/Commit awal/), { target: { value: '123abcd' } })
+    fireEvent.change(first.getByLabelText(/Commit akhir/), { target: { value: '456defa' } })
+    fireEvent.change(second.getByLabelText(/Commit awal/), { target: { value: '765abcd' } })
+    fireEvent.change(second.getByLabelText(/Commit akhir/), { target: { value: '987defa' } })
     fireEvent.click(screen.getByRole('button', { name: 'Generate' }))
     await waitFor(() => expect(onChange).toHaveBeenCalledWith(TEXTS))
-    expect(fetchCommitRange).toHaveBeenCalledWith(expect.any(Object), { repo, base: '123abcd', head: '456defa' })
+    expect(fetchCommitRanges).toHaveBeenCalledExactlyOnceWith(expect.any(Object), [
+      { repo: SETTINGS.repo, base: '123abcd', head: '456defa' }, { repo, base: '765abcd', head: '987defa' },
+    ])
     expect(fetchTodayCommits).not.toHaveBeenCalled()
     expect(generateLog).toHaveBeenCalledWith(expect.any(Array), 'K', 'deepseek-flash', 'rentang commit yang dipilih')
   })
