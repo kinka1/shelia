@@ -15,3 +15,11 @@ it('sizes, focus and disabled follow the system', () => {
   }
   expect(link.className).toMatch(/text-primary-ink/)
 })
+
+it('a small primary button keeps its white text and the 13 px label size', () => {
+  render(<Button size="sm">Kirim ke Logbook</Button>)
+  const c = screen.getByRole('button').className
+  expect(c).toMatch(/\btext-primary-foreground\b/) // tailwind-merge must not read text-label as a colour
+  expect(c).toMatch(/\btext-label\b/)
+  expect(c).not.toMatch(/\btext-sm\b/)
+})

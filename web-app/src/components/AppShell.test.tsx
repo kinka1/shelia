@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { BrowserRouter, MemoryRouter } from 'react-router-dom'
 import App from '@/App'
 import { SessionProvider } from '@/features/session/SessionProvider'
 import { saveSession } from '@/lib/shelia'
@@ -37,6 +37,29 @@ describe('AppShell', () => {
       fireEvent.click(screen.getByRole('link', { name: 'Absen' }), { ctrlKey: true }) // new tab: the browser's job
       expect(start).toHaveBeenCalledTimes(1)
     } finally { delete (document as { startViewTransition?: unknown }).startViewTransition }
+  })
+
+  it('a click on the current page adds no history entry', () => {
+    Object.assign(document, { startViewTransition: vi.fn((cb: () => void) => { cb(); return { ready: Promise.resolve(), finished: Promise.resolve() } }) })
+    window.matchMedia = (() => ({ matches: false, addEventListener() {} })) as unknown as typeof window.matchMedia
+    window.history.replaceState(null, '', '/log-api')
+    try {
+      saveSession('t', { full_name: 'Budi' })
+      render(<BrowserRouter><SessionProvider><App /></SessionProvider></BrowserRouter>)
+      const n = window.history.length
+      fireEvent.click(screen.getByRole('link', { name: 'Log API' }))
+      expect(window.history.length).toBe(n)
+    } finally {
+      delete (document as { startViewTransition?: unknown }).startViewTransition
+      window.history.replaceState(null, '', '/')
+    }
+  })
+
+  it('focus on the dark rail and the code block uses the light ring (the blue ring is 2.86:1 there)', () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}')))
+    saveSession('t', { full_name: 'Budi' })
+    render(<MemoryRouter initialEntries={['/log-api']}><SessionProvider><App /></SessionProvider></MemoryRouter>)
+    expect(screen.getByRole('navigation', { name: 'Menu utama' }).className).toMatch(/\[&_:focus-visible\]:outline-inverse-link/)
   })
 
   it('shows Ubah Absen only to a Superadmin', () => {

@@ -34,7 +34,7 @@ const TEXT: [string, string][] = [
   ['inverse-foreground', 'inverse'], ['inverse-link', 'inverse'],
 ]
 const UI: [string, string][] = [['input', 'card'], ['input', 'background'], ['ring', 'background'], ['ring', 'card'],
-  ['success', 'card'], ['destructive', 'card'], ['primary', 'card']]
+  ['success', 'card'], ['destructive', 'card'], ['primary', 'card'], ['inverse-link', 'sidebar'], ['inverse-link', 'code']]
 const TINT: Record<string, Record<string, number>> = {
   light: { success: 0.1, info: 0.1, destructive: 0.1, warning: 0.15, primary: 0.05 },
   dark: { success: 0.15, info: 0.15, destructive: 0.15, warning: 0.15, primary: 0.1 },

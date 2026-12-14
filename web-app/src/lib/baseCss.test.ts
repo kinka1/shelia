@@ -43,6 +43,9 @@ test('radius, type, tabular numbers', () => {
 test('focus outlines inside the map are drawn inward, not cut by its rounded frame', () =>
   expect(css).toMatch(/\.leaflet-container a:focus-visible\s*\{[^}]*outline-offset:\s*-2px/))
 
+test('the toast action shows a light focus ring, which sonner turns off', () =>
+  expect(css).toMatch(/\[data-sonner-toast\]\[data-styled='true'\] \[data-button\]:focus-visible\s*\{[^}]*outline:\s*2px solid hsl\(var\(--inverse-link\)\)/))
+
 test('unused animations are gone, shimmer is there', () => {
   for (const n of ['slide-in', 'fadeIn', 'slideUp']) expect(css).not.toContain(`@keyframes ${n}`)
   for (const n of ['reason-glow', 'point-left']) expect(Object.keys(ext.keyframes)).not.toContain(n)

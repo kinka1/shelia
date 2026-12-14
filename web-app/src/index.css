@@ -246,3 +246,9 @@ html.theming::view-transition-new(root) {
 .leaflet-container { font: inherit; }
 /* The map frame clips its overflow, so links in its corners draw their focus outline inward. */
 .leaflet-container a:focus-visible { outline-offset: -2px; }
+
+/* Sonner sets outline: 0 on toast buttons; the action gets the light ring of the inverse surface. */
+[data-sonner-toast][data-styled='true'] [data-button]:focus-visible {
+  outline: 2px solid hsl(var(--inverse-link));
+  outline-offset: 2px;
+}

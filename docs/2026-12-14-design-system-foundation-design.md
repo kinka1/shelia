@@ -113,3 +113,10 @@ spinner and the undo countdown that §4.5 keeps running. Until then, the reduced
   `AppShell`, or `document.startViewTransition` on navigation), within goal 15.
 - Order of the class replacements and how to find them (grep).
 - Where the inverse surface classes live (sonner wrapper vs. utility classes).
+
+## Changes made during the build (for the owner to check)
+These differ from the goals above. Each one fixes a problem found in the browser.
+- **Goal 13, `tnum` on body text:** removed. Inter's `tnum` also widens the hyphen, so "Check-in" read "Check - in" on every page. Body text keeps `cv11`. Tables use `tabular-nums`, so number columns still line up.
+- **Goal 11, toast position:** bottom right on desktop, top centre on phones (sonner's 600 px breakpoint). At 390 px a bottom toast covered "Kirim log".
+- **Goal 15, route cross-fade:** React Router ignores the `NavLink` `viewTransition` prop under `BrowserRouter`. The rail starts `document.startViewTransition` itself, for plain left clicks on another page only.
+- **Goal 1, focus on dark surfaces:** the rail, the mobile menu, the code block's "Salin" chip and the toast action use `inverse-link` for the focus ring. The blue `ring` is 2.86:1 on the rail.

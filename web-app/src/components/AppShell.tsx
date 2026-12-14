@@ -49,16 +49,18 @@ const initials = (name: string) =>
 
 function Rail({ onNavigate, invite, admin }: { onNavigate?: () => void; invite?: string | null; admin: boolean }) {
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   // A 200 ms cross-fade between pages (index.css). BrowserRouter ignores NavLink's viewTransition prop, so the
   // rail starts the transition itself. Modified clicks open a tab: that stays the browser's job.
   const go = (e: MouseEvent<HTMLAnchorElement>, to: string) => {
     onNavigate?.()
-    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !canTransition()) return
+    // The current page: NavLink replaces the entry itself, so Back still needs one press.
+    if (to === pathname || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !canTransition()) return
     e.preventDefault()
     document.startViewTransition(() => flushSync(() => navigate(to)))
   }
   return (
-    <nav aria-label="Menu utama" className="flex h-full flex-col bg-sidebar px-3 py-4 text-sidebar-foreground">
+    <nav aria-label="Menu utama" className="flex h-full flex-col bg-sidebar px-3 py-4 text-sidebar-foreground [&_:focus-visible]:outline-inverse-link">
       <div className="flex items-center gap-3 px-2 pb-4 pt-1 text-base font-bold text-white">
         <img src="/phoenix.svg" alt="" className="size-10" />
         Phoenix
@@ -111,7 +113,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         <Rail invite={me?.invite} admin={!!superadmin} />
       </aside>
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="left" className="w-[210px] border-sidebar-border bg-sidebar p-0">
+        <SheetContent side="left" className="w-[210px] border-sidebar-border bg-sidebar p-0 [&_:focus-visible]:outline-inverse-link">
           <SheetTitle className="sr-only">Menu</SheetTitle>
           <SheetDescription className="sr-only">Navigasi utama</SheetDescription>
           <Rail invite={me?.invite} admin={!!superadmin} onNavigate={() => setOpen(false)} />

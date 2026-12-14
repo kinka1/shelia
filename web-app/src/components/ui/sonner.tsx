@@ -46,7 +46,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
         classNames: {
           toast: '!shadow-[0_12px_32px_rgb(0_0_0/.22)]',
           description: '!text-inverse-foreground/80',
-          actionButton: '!bg-transparent !text-inverse-link !font-semibold focus-visible:outline-inverse-link',
+          actionButton: '!bg-transparent !text-inverse-link !font-semibold',
           closeButton: 'focus-visible:outline-inverse-link',
         },
       }}
