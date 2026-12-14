@@ -14,7 +14,7 @@ function Seg<T extends string>({ label, value, onChange, options }: {
       {options.map(([v, text]) => (
         <button
           key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)}
-          className="rounded-md px-3 text-[13px] text-muted-foreground aria-pressed:bg-card aria-pressed:font-semibold aria-pressed:text-foreground aria-pressed:shadow-sm"
+          className="rounded-md px-3 text-label text-muted-foreground aria-pressed:bg-card aria-pressed:font-semibold aria-pressed:text-foreground aria-pressed:shadow-sm"
         >{text}</button>
       ))}
     </div>
@@ -40,12 +40,12 @@ export default function LogApi() {
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex-1">
           <h1 className="text-xl font-semibold tracking-[-0.02em]">Log API</h1>
-          <p className="mt-0.5 text-[13px] text-muted-foreground">{all.length} panggilan di sesi ini · {failed} gagal</p>
+          <p className="mt-0.5 text-label text-muted-foreground">{all.length} panggilan di sesi ini · {failed} gagal</p>
         </div>
         <Button variant="outline" onClick={clearLog}>Bersihkan</Button>
       </div>
       {all.length === 0 ? (
-        <p className="rounded-xl border bg-card p-6 text-center text-[13px] text-muted-foreground">Belum ada panggilan API di sesi ini.</p>
+        <p className="rounded-xl border bg-card p-6 text-center text-label text-muted-foreground">Belum ada panggilan API di sesi ini.</p>
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2">
@@ -58,7 +58,7 @@ export default function LogApi() {
             <LogList entries={shown} selectedId={selected?.id} onSelect={setPicked} />
             {selected
               ? <div className="min-w-0"><LogDetail entry={selected} /></div>
-              : <p className="text-[13px] text-muted-foreground">Tidak ada panggilan yang cocok.</p>}
+              : <p className="text-label text-muted-foreground">Tidak ada panggilan yang cocok.</p>}
           </div>
         </>
       )}

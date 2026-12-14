@@ -48,7 +48,7 @@ const MH_LEGEND: MhBucket[] = ['disetujui', 'menunggu', 'ditolak', 'belum_kirim'
 type Data = { period: string; shelia: SheliaRow[] | { error: string } | null; mh: { status: MhStatus; logs: MhLog[]; error?: string } }
 
 const Notice = ({ title, link }: { title: string; link: string }) => (
-  <p className="flex flex-wrap items-center gap-2 text-[13px]">
+  <p className="flex flex-wrap items-center gap-2 text-label">
     <span className="font-medium">{title}</span>
     <Link to="/" className="font-medium text-primary-ink underline underline-offset-2">{link}</Link>
   </p>
@@ -92,11 +92,11 @@ export default function Riwayat() {
     <div className="space-y-4">
       <div>
         <h1 className="text-xl font-semibold tracking-[-0.02em]">Riwayat</h1>
-        <p className="mt-0.5 text-[13px] text-muted-foreground">Absensi Shelia dan log MagangHub per hari.</p>
+        <p className="mt-0.5 text-label text-muted-foreground">Absensi Shelia dan log MagangHub per hari.</p>
       </div>
       <section aria-labelledby="riwayat-month" className="rounded-xl border bg-card p-4">
         <div className="mb-4 flex flex-wrap items-center gap-2">
-          <h2 id="riwayat-month" className="text-[15px] font-semibold">{title}</h2>
+          <h2 id="riwayat-month" className="text-base font-semibold">{title}</h2>
           <span className="flex-1" />
           <Button variant="outline" size="icon" className="size-8" aria-label="Bulan sebelumnya" onClick={() => setPeriod(shift(period, -1))}>
             <ChevronLeft aria-hidden />
@@ -110,15 +110,15 @@ export default function Riwayat() {
         {ready && (
           <div className="mb-3 space-y-1">
             {!token && <Notice title="Shelia belum login" link="Login di halaman Absen" />}
-            {ready.shelia && 'error' in ready.shelia && <p role="alert" className="text-[13px] text-destructive-ink">Shelia: {ready.shelia.error}</p>}
+            {ready.shelia && 'error' in ready.shelia && <p role="alert" className="text-label text-destructive-ink">Shelia: {ready.shelia.error}</p>}
             {ready.mh.status === 'none' && <Notice title="MagangHub belum terhubung" link="Hubungkan di halaman Absen" />}
             {ready.mh.status === 'expired' && <Notice title="Token MagangHub kedaluwarsa" link="Perbarui di halaman Absen" />}
-            {ready.mh.error && <p role="alert" className="text-[13px] text-destructive-ink">MagangHub: {ready.mh.error}</p>}
+            {ready.mh.error && <p role="alert" className="text-label text-destructive-ink">MagangHub: {ready.mh.error}</p>}
           </div>
         )}
 
         {!ready ? (
-          <p className="py-16 text-center text-[13px] text-muted-foreground" aria-busy="true">Memuat {title}…</p>
+          <p className="py-16 text-center text-label text-muted-foreground" aria-busy="true">Memuat {title}…</p>
         ) : (
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
             <div className="w-full min-w-0 space-y-3 lg:max-w-md lg:shrink-0">
@@ -157,7 +157,7 @@ export default function Riwayat() {
                   <li className="w-32 shrink-0 whitespace-nowrap font-semibold text-foreground">MagangHub (bawah)</li>
                   {MH_LEGEND.map((b) => (
                     <li key={b} className="flex items-center gap-1.5">
-                      <span aria-hidden className={cn('flex size-4 items-center justify-center rounded-sm border border-border text-[10px] font-semibold', BOTTOM[b][0])}>{BOTTOM[b][1]}</span>{MH_BUCKET[b]}
+                      <span aria-hidden className={cn('flex size-4 items-center justify-center rounded-sm border border-border text-xs font-semibold', BOTTOM[b][0])}>{BOTTOM[b][1]}</span>{MH_BUCKET[b]}
                     </li>
                   ))}
                 </ul>
@@ -174,12 +174,12 @@ export default function Riwayat() {
                   <dl className="flex flex-col gap-3">
                   <div>
                     <dt className="text-xs font-medium text-muted-foreground">{main}</dt>
-                    <dd className="text-lg font-semibold tabular-nums">{n} dari {counts.workDays} hari kerja</dd>
+                    <dd className="text-base font-semibold tabular-nums">{n} dari {counts.workDays} hari kerja</dd>
                   </div>
                   {rest.map(([label, v, ink]) => (
                     <div key={label} className="flex items-baseline justify-between gap-3 border-t pt-3">
                       <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-                      <dd className={cn('text-lg font-semibold tabular-nums', typeof v === 'number' && v > 0 ? ink : 'text-foreground')}>{v}</dd>
+                      <dd className={cn('text-base font-semibold tabular-nums', typeof v === 'number' && v > 0 ? ink : 'text-foreground')}>{v}</dd>
                     </div>
                   ))}
                   </dl>
@@ -193,29 +193,29 @@ export default function Riwayat() {
 
       {day && (
         <section ref={detail} aria-label={`Detail ${fmtDate(day.date)}`} className="rounded-xl border bg-card p-4">
-          <h2 className="mb-3 text-[15px] font-semibold">{fmtDate(day.date)} · {BUCKET[day.bucket].label}</h2>
+          <h2 className="mb-3 text-base font-semibold">{fmtDate(day.date)} · {BUCKET[day.bucket].label}</h2>
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
               <h3 className="text-xs font-semibold text-muted-foreground">Shelia</h3>
               {day.sessions.length ? day.sessions.map((s, i) => (
-                <dl key={i} className="grid grid-cols-[88px_1fr] gap-y-1 text-[13px]">
+                <dl key={i} className="grid grid-cols-[88px_1fr] gap-y-1 text-label">
                   <dt className="text-muted-foreground">Shift</dt><dd>{s.shift?.name || '-'}</dd>
                   <dt className="text-muted-foreground">Masuk</dt><dd className="tabular-nums">{hhmm(s.check_in?.check_in_time)}</dd>
                   <dt className="text-muted-foreground">Pulang</dt><dd className="tabular-nums">{hhmm(s.check_out?.check_out_time)}</dd>
                   <dt className="text-muted-foreground">Status</dt><dd>{BUCKET[bucketOf(s.status, s.check_in?.status)].label}</dd>
                 </dl>
-              )) : <p className="text-[13px] text-muted-foreground">Tidak ada sesi.</p>}
+              )) : <p className="text-label text-muted-foreground">Tidak ada sesi.</p>}
             </div>
             <div className="space-y-2">
               <h3 className="text-xs font-semibold text-muted-foreground">MagangHub</h3>
               {day.log ? (
-                <dl className="space-y-2 text-[13px]">
+                <dl className="space-y-2 text-label">
                   <div><dt className="sr-only">Status</dt><dd><MhStatusPill status={day.log.status} /></dd></div>
                   {([['Aktivitas', day.log.activity_log], ['Pembelajaran', day.log.lesson_learned], ['Kendala', day.log.obstacles]] as const).map(([k, v]) => (
                     <div key={k}><dt className="text-xs font-medium text-muted-foreground">{k}</dt><dd className="whitespace-pre-line break-words">{v || '-'}</dd></div>
                   ))}
                 </dl>
-              ) : <p className="text-[13px] text-muted-foreground">Belum ada log</p>}
+              ) : <p className="text-label text-muted-foreground">Belum ada log</p>}
             </div>
           </div>
         </section>

@@ -148,7 +148,7 @@ export function MagangHubCard({ onSentAt, onConnected, onLogbook }: {
   return (
     <section>
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="flex items-center gap-2 text-[15px] font-semibold">
+        <h2 className="flex items-center gap-2 text-base font-semibold">
           MagangHub
         </h2>
         <span className="flex-1" />
@@ -162,7 +162,7 @@ export function MagangHubCard({ onSentAt, onConnected, onLogbook }: {
       <div inert={refreshing} aria-busy={refreshing || undefined} className={refreshing ? 'pointer-events-none select-none opacity-50 transition-opacity' : 'transition-opacity'}>
       {sentAt ? (
         <>
-        <div className="mt-1 flex items-center gap-2 text-[13px]">
+        <div className="mt-1 flex items-center gap-2 text-label">
           <CheckCircle2 className="size-4 shrink-0 text-success-ink" aria-hidden />
           <span>Terkirim {sentAt}</span>
         </div>
@@ -170,20 +170,20 @@ export function MagangHubCard({ onSentAt, onConnected, onLogbook }: {
         {lb.status !== 'none' && <div className="mt-3"><LogbookRow lb={lb} sendText={sentActivity} /></div>}
         </>
       ) : ext.version === undefined ? (
-        <p className="mt-3 text-[13px] text-muted-foreground">Memeriksa ekstensi…</p>
+        <p className="mt-3 text-label text-muted-foreground">Memeriksa ekstensi…</p>
       ) : !canSend ? (
         <MhConnectPanel installed={!!ext.version} expired={mh.status === 'expired'} onRefresh={mh.refresh} />
       ) : (<>
-      <p className="mb-3 mt-0.5 text-[13px] text-muted-foreground">
+      <p className="mb-3 mt-0.5 text-label text-muted-foreground">
         Log harian{mh.expiry ? ` · token berlaku sampai ${hhmm(mh.expiry)}` : ''}
       </p>
       <form onSubmit={submit}>
-        <div className="grid grid-cols-2 gap-x-2.5">
-          <div className="mb-2.5 space-y-1">
+        <div className="grid grid-cols-2 gap-x-3">
+          <div className="mb-3 space-y-1">
             <Label htmlFor="mh-date" className={LABEL}>Tanggal</Label>
             <Input id="mh-date" value={fmtDate(date)} readOnly aria-readonly className={READ_ONLY} />
           </div>
-          <div className="mb-2.5 space-y-1">
+          <div className="mb-3 space-y-1">
             <Label htmlFor="mh-status" className={LABEL}>Status</Label>
             <Input id="mh-status" value="Hadir" readOnly aria-readonly className={READ_ONLY} />
           </div>
@@ -193,7 +193,7 @@ export function MagangHubCard({ onSentAt, onConnected, onLogbook }: {
         {FIELDS.map(([k, name]) => {
           const s = fieldState(v[k])
           return (
-            <div key={k} className="mb-2.5 space-y-1">
+            <div key={k} className="mb-3 space-y-1">
               <Label htmlFor={`mh-${k}`} className={LABEL}>{name} <span className="text-destructive-ink" aria-hidden>*</span></Label>
               <Textarea id={`mh-${k}`} aria-required rows={2} value={v[k]} readOnly={generating} aria-busy={generating || undefined}
                 // Greyed and locked while DeepSeek writes; what was typed stays until the result replaces it.
@@ -206,7 +206,7 @@ export function MagangHubCard({ onSentAt, onConnected, onLogbook }: {
           )
         })}
         <LogbookRow lb={lb} />
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-3">
               {today === 'checking' ? <span className="text-xs text-muted-foreground">Memeriksa log hari ini…</span>
                 : today === 'error' ? (
                   <span className="flex items-center gap-2 text-xs text-warning-ink">
@@ -239,10 +239,10 @@ export function MagangHubCard({ onSentAt, onConnected, onLogbook }: {
               </section>
             ))}
           </div>
-          {sendErr && <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-[13px] text-destructive-ink">{sendErr}</p>}
-          {lbNote && <p className="text-[13px] text-muted-foreground">{lbNote}</p>}
+          {sendErr && <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-label text-destructive-ink">{sendErr}</p>}
+          {lbNote && <p className="text-label text-muted-foreground">{lbNote}</p>}
           {prog && (
-            <ul aria-live="polite" className="text-[13px] text-muted-foreground">
+            <ul aria-live="polite" className="text-label text-muted-foreground">
               <li>MagangHub: {prog.mh}</li>
               <li>Logbook: {prog.lb}</li>
             </ul>

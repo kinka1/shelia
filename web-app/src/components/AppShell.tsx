@@ -48,13 +48,13 @@ const initials = (name: string) =>
 function Rail({ onNavigate, invite, admin }: { onNavigate?: () => void; invite?: string | null; admin: boolean }) {
   return (
     <nav aria-label="Menu utama" className="flex h-full flex-col bg-sidebar px-3 py-4 text-sidebar-foreground">
-      <div className="flex items-center gap-2.5 px-2 pb-4 pt-1 text-[15px] font-bold text-white">
+      <div className="flex items-center gap-3 px-2 pb-4 pt-1 text-base font-bold text-white">
         <img src="/phoenix.svg" alt="" className="size-10" />
         Phoenix
       </div>
       {SECTIONS.map((s) => (
         <div key={s.title}>
-          <div className="px-2.5 pb-1.5 pt-3.5 text-[11px] uppercase tracking-[0.08em]">{s.title}</div>
+          <div className="px-3 pb-1.5 pt-4 text-xs uppercase tracking-[0.08em]">{s.title}</div>
           {s.items.filter((i) => admin || !('admin' in i)).map((i) => (
             <NavLink
               key={i.to}
@@ -63,7 +63,7 @@ function Rail({ onNavigate, invite, admin }: { onNavigate?: () => void; invite?:
               onClick={onNavigate}
               className={({ isActive }) =>
                 cn(
-                  'group flex h-10 items-center gap-2.5 rounded-[8px] px-3 text-sm transition-colors hover:bg-sidebar-accent hover:text-white',
+                  'group flex h-10 items-center gap-3 rounded-[8px] px-3 text-sm transition-colors hover:bg-sidebar-accent hover:text-white',
                   isActive && 'bg-sidebar-accent font-semibold text-white',
                 )
               }
@@ -112,7 +112,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <Menu />
           </Button>
           {section && item && (
-            <span className="text-[13px] text-muted-foreground">
+            <span className="text-label text-muted-foreground">
               {section.title} / {item.crumb}
             </span>
           )}

@@ -32,7 +32,7 @@ export default function LoginPage() {
   const message = error || expiredMessage
   return (
     <div className="max-w-sm">
-      <h2 className="mb-3 text-[15px] font-semibold">Masuk ke Shelia</h2>
+      <h2 className="mb-3 text-base font-semibold">Masuk ke Shelia</h2>
       <div>
         <div>
           <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>

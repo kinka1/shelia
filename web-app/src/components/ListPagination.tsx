@@ -44,7 +44,7 @@ const PageJump = ({ page, lastPage, onPageChange }: { page: number; lastPage: nu
   return (
     // Tersembunyi di bawah `sm`, sama seperti deret nomornya.
     <div className="mr-1 hidden items-center gap-1.5 sm:flex">
-      <label htmlFor={inputId} className="whitespace-nowrap text-[13px] text-muted-foreground">Ke halaman</label>
+      <label htmlFor={inputId} className="whitespace-nowrap text-label text-muted-foreground">Ke halaman</label>
       <Input
         id={inputId}
         inputMode="numeric"
@@ -63,7 +63,7 @@ const PageJump = ({ page, lastPage, onPageChange }: { page: number; lastPage: nu
         }}
         onBlur={commit}
       />
-      <span className="whitespace-nowrap text-[13px] tabular-nums text-muted-foreground">dari {lastPage}</span>
+      <span className="whitespace-nowrap text-label tabular-nums text-muted-foreground">dari {lastPage}</span>
     </div>
   )
 }
@@ -87,7 +87,7 @@ export const ListPagination = ({
   return (
     // Kaki kartu p-4: menembus padding supaya garis atasnya selebar kartu.
     <div className="-mx-4 -mb-4 mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3">
-      <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
+      <div className="flex items-center gap-2 text-label text-muted-foreground">
         {onPerPageChange && (
           <Select value={String(perPage)} onValueChange={(v) => onPerPageChange(Number(v))}>
             <SelectTrigger className="h-8 w-[72px]" aria-label="Baris per halaman"><SelectValue /></SelectTrigger>

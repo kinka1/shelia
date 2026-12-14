@@ -14,7 +14,7 @@ import { ApiError, errorText } from '@/lib/shelia'
 const hhmm = (s: string | null) => (s ? s.slice(11, 16) : '–')
 const failText = (e: unknown, fallback: string) => (e instanceof ApiError ? errorText(e) : fallback)
 const Alert = ({ text }: { text: string }) => (
-  <div role="alert" className="whitespace-pre-line rounded-md bg-destructive/10 px-3 py-2 text-[13px] text-destructive">{text}</div>
+  <div role="alert" className="whitespace-pre-line rounded-md bg-destructive/10 px-3 py-2 text-label text-destructive-ink">{text}</div>
 )
 
 function EditDialog({ row, onClose, onSaved }: { row: AdminRow; onClose: () => void; onSaved: () => void }) {

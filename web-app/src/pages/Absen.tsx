@@ -78,8 +78,8 @@ export function TodayStatus({ shelia, mh, lb, loading }: { shelia: Item | null; 
     <Card aria-labelledby="status-title" className="gap-0 p-0 shadow-none">
       <section aria-live="polite">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-5 py-4">
-          <h1 id="status-title" className="text-[15px] font-semibold">Status absen hari ini</h1>
-          <span className="text-[13px] text-muted-foreground">{date}</span>
+          <h1 id="status-title" className="text-base font-semibold">Status absen hari ini</h1>
+          <span className="text-label text-muted-foreground">{date}</span>
           <span className="flex-1" />
           {items && <span className="text-xs font-semibold text-muted-foreground">{n} dari {count} selesai</span>}
         </div>

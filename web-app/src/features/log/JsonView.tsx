@@ -36,11 +36,11 @@ export function JsonView({ value }: { value: unknown }) {
     <div className="relative">
       <button
         type="button" onClick={copy}
-        className="absolute right-2 top-2 rounded-md bg-code-chip px-2.5 py-1 text-xs font-medium text-white hover:bg-code-chip/80"
+        className="absolute right-2 top-2 rounded-md bg-code-chip px-3 py-1 text-xs font-medium text-white hover:bg-code-chip/80"
       >
         Salin
       </button>
-      <pre className="m-0 max-h-96 overflow-auto rounded-lg bg-code px-3.5 py-3 pr-20 font-mono text-[12.5px] leading-[1.6] text-code-foreground">
+      <pre className="m-0 max-h-96 overflow-auto rounded-lg bg-code px-4 py-3 pr-20 font-mono text-xs leading-[1.6] text-code-foreground">
         {value === null || value === '' || value === undefined ? <span className="text-code-muted">Kosong</span> : typeof value === 'string' ? value : node(value, 0)}
       </pre>
     </div>

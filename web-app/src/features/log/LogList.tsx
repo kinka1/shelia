@@ -15,7 +15,7 @@ export function LogList({ entries, selectedId, onSelect }: {
       {groupEntries(entries).map((g, gi) => (
         <section key={g.key}>
           {/* Daftar newest first, jadi entri terakhir adalah yang tertua. */}
-          <h3 className={`mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.04em] text-muted-foreground ${gi ? 'mt-3.5' : ''}`}>
+          <h3 className={`mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.04em] text-muted-foreground ${gi ? 'mt-4' : ''}`}>
             {g.action} · {wib(g.entries[g.entries.length - 1].at)}<span aria-hidden className="h-px flex-1 bg-border" />
           </h3>
           <ul>
@@ -25,9 +25,9 @@ export function LogList({ entries, selectedId, onSelect }: {
                 <li key={e.id}>
                   <button
                     type="button" data-testid="log-row" aria-pressed={e.id === selectedId} onClick={() => onSelect(e.id)}
-                    className="mb-1.5 grid w-full grid-cols-[52px_1fr_auto] items-center gap-x-2.5 gap-y-0.5 rounded-lg border bg-card px-3 py-2.5 text-left transition-colors hover:bg-muted/50 aria-pressed:border-primary/45 aria-pressed:bg-primary/[0.04] aria-pressed:ring-[3px] aria-pressed:ring-primary/10"
+                    className="mb-1.5 grid w-full grid-cols-[52px_1fr_auto] items-center gap-x-3 gap-y-0.5 rounded-lg border bg-card px-3 py-3 text-left transition-colors hover:bg-muted/50 aria-pressed:border-primary/45 aria-pressed:bg-primary/[0.04] aria-pressed:ring-[3px] aria-pressed:ring-primary/10"
                   >
-                    <span className={`rounded py-1 text-center font-mono text-[11px] font-semibold leading-none ${METHOD[e.method] ?? 'bg-muted text-muted-foreground'}`}>{e.method}</span>
+                    <span className={`rounded py-1 text-center font-mono text-xs font-semibold leading-none ${METHOD[e.method] ?? 'bg-muted text-muted-foreground'}`}>{e.method}</span>
                     <span className="min-w-0 text-sm font-semibold">{e.title}</span>
                     <StatusPill status={bad ? 'rejected' : 'closed'} label={String(e.status ?? 'Gagal')} />
                     <span className="col-span-2 col-start-2 break-all font-mono text-xs leading-[1.4] text-muted-foreground">{e.path} · {e.ms} ms</span>

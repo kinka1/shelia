@@ -73,16 +73,16 @@ export function MhConnectPanel({ installed, expired, onRefresh }: { installed: b
   const { busy, err, refresh } = useTokenRefresh(onRefresh)
   if (!installed) return (
     <div className="mt-3 max-w-sm space-y-2">
-      <h3 className="text-[15px] font-semibold">Pasang ekstensi dulu</h3>
-      <p className="text-[13px] text-muted-foreground">Ekstensi Chrome mengambil token dan mengirim log lewat situs MagangHub di browser Anda.</p>
+      <h3 className="text-base font-semibold">Pasang ekstensi dulu</h3>
+      <p className="text-label text-muted-foreground">Ekstensi Chrome mengambil token dan mengirim log lewat situs MagangHub di browser Anda.</p>
       <InstallSteps />
     </div>
   )
   return (
     <div className="mt-3 max-w-sm space-y-3">
-      <h3 className="text-[15px] font-semibold">{expired ? 'Token MagangHub kedaluwarsa' : 'Hubungkan MagangHub'}</h3>
-      <p className="text-[13px] text-muted-foreground">Token diambil dari situs MagangHub. Kalau diminta login, login di tab MagangHub yang terbuka.</p>
-      {err && <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-[13px] text-destructive-ink">{err}</p>}
+      <h3 className="text-base font-semibold">{expired ? 'Token MagangHub kedaluwarsa' : 'Hubungkan MagangHub'}</h3>
+      <p className="text-label text-muted-foreground">Token diambil dari situs MagangHub. Kalau diminta login, login di tab MagangHub yang terbuka.</p>
+      {err && <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-label text-destructive-ink">{err}</p>}
       <Button className="w-full" disabled={busy} onClick={() => void refresh()}>{busy ? 'Menghubungkan…' : 'Hubungkan MagangHub'}</Button>
     </div>
   )

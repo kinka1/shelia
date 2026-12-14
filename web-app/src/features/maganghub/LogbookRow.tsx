@@ -63,7 +63,7 @@ export function LogbookRow({ lb, sendText }: { lb: Logbook; sendText?: string })
   </>)
 
   return (
-    <div id="form-logbook" className="mb-3 flex scroll-mt-20 flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-[13px]">
+    <div id="form-logbook" className="mb-3 flex scroll-mt-20 flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-label">
       {body}
       <ConnectDialog open={open} onOpenChange={setOpen} connect={lb.connect} defaultEmail={lb.auth?.email} />
     </div>
@@ -109,7 +109,7 @@ function ConnectDialog({ open, onOpenChange, connect, defaultEmail }: {
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
             <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> Tampilkan PIN
           </label>
-          {err && <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-[13px] text-destructive-ink">{err}</p>}
+          {err && <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-label text-destructive-ink">{err}</p>}
         </div>
         <DialogFooter>
           <Button type="button" disabled={busy} onClick={() => void masuk()}>{busy ? 'Memeriksa…' : 'Masuk'}</Button>

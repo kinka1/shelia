@@ -16,7 +16,7 @@ const TONE: Record<string, [string, typeof Circle]> = {
 export function StatusPill({ status, label }: { status?: string; label: string }) {
   const [cls, Icon] = TONE[status || ''] ?? ['bg-muted text-muted-foreground', Circle]
   return (
-    <span className={`inline-flex items-center gap-[5px] whitespace-nowrap rounded-md px-2 py-1 text-xs font-semibold ${cls}`}>
+    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-semibold ${cls}`}>
       <Icon className="size-3" /> {label}
     </span>
   )
@@ -29,7 +29,7 @@ export function SessionNotes({ sessions }: { sessions: any[] }) {
   const window_ = s.state === 'open' && s.shift?.check_out_start_at
   if (!window_ && !s.needs_hr_review) return null
   return (
-    <div className="space-y-1 text-[13px]">
+    <div className="space-y-1 text-label">
       {window_ && (
         <p className="text-muted-foreground">
           Check-out mulai {fmtTime(s.shift.check_out_start_at, s.work_date)} sampai {fmtTime(s.shift.check_out_end_at, s.work_date)}

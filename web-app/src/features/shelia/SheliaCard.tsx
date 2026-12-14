@@ -27,7 +27,7 @@ export const sheliaDone = (t: any): boolean => t?.status === 'checked_in' || t?.
 function Note({ tone, children }: { tone: 'warning' | 'destructive' | 'info'; children: React.ReactNode }) {
   const cls = { warning: 'bg-warning/10 text-warning-ink', destructive: 'bg-destructive/10 text-destructive-ink', info: 'bg-info/10 text-info-ink' }[tone]
   return (
-    <div role="alert" className={`flex gap-2 whitespace-pre-line rounded-md px-3 py-2 text-[13px] ${cls}`}>
+    <div role="alert" className={`flex gap-2 whitespace-pre-line rounded-md px-3 py-2 text-label ${cls}`}>
       <AlertTriangle className="mt-0.5 size-4 shrink-0" /> <div>{children}</div>
     </div>
   )
@@ -137,7 +137,7 @@ export function SheliaCard({ today, shifts, loading, reload, error }: ReturnType
   return (
     <section>
       <div className="flex items-center gap-2">
-        <h2 className="flex items-center gap-2 text-[15px] font-semibold">
+        <h2 className="flex items-center gap-2 text-base font-semibold">
           Shelia
         </h2>
         <span className="flex-1" />
@@ -150,7 +150,7 @@ export function SheliaCard({ today, shifts, loading, reload, error }: ReturnType
       {/* While Muat ulang status runs the card is greyed and can't be clicked (unlocks on success or failure). */}
       <div inert={refreshing} aria-busy={refreshing || undefined} className={refreshing ? 'pointer-events-none select-none opacity-50 transition-opacity' : 'transition-opacity'}>
       {done ? (
-        <div className="mt-1 flex items-center gap-2 text-[13px]">
+        <div className="mt-1 flex items-center gap-2 text-label">
           <CheckCircle2 className="size-4 shrink-0 text-success-ink" aria-hidden />
           <span>{summary}</span>
         </div>
@@ -158,7 +158,7 @@ export function SheliaCard({ today, shifts, loading, reload, error }: ReturnType
       {done ? error && <div className="mt-2"><Note tone="destructive">{error}</Note></div> : (<>
       {today && (
         <div className="mb-3 mt-0.5">
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-label text-muted-foreground">
             {subtitle}
             {outside && <span className="font-medium text-warning-ink"> · di luar area ({fmtMeters(today.distance_meters)} dari kantor)</span>}
           </p>
@@ -177,7 +177,7 @@ export function SheliaCard({ today, shifts, loading, reload, error }: ReturnType
             {faceBroken && <Note tone="destructive">Foto wajah di HRIS belum ada atau tidak bisa dipakai. Perbarui foto profil di HRIS agar bisa absen.</Note>}
             {canAttend && (
               <form onSubmit={submit} className="space-y-3">
-                <ol className="mb-3.5 grid grid-cols-3 gap-2 text-xs">
+                <ol className="mb-4 grid grid-cols-3 gap-2 text-xs">
                   {STEPS.map((label, i) => {
                     const n = i + 1
                     const tone = n < step ? 'border-success text-success-ink' : n === step ? 'border-primary font-semibold text-primary-ink' : 'border-border text-muted-foreground'

@@ -75,7 +75,7 @@ export function LocationPicker({ value, shown = value, onChange, disabled }: { v
 
   const atOffice = value.lat === OFFICE.lat && value.lng === OFFICE.lng
   return (
-    <div className="mb-2.5 space-y-1.5">
+    <div className="mb-3 space-y-1.5">
       <p className={LABEL}>Titik lokasi</p>
       <div ref={box} role="application" aria-label="Peta lokasi, geser pin untuk memilih titik" className="isolate h-[180px] overflow-hidden rounded-md border bg-muted" />
       {!disabled && (
@@ -94,7 +94,7 @@ export function LocationPicker({ value, shown = value, onChange, disabled }: { v
         </div>
       )}
       {geoErr && <p role="alert" className="text-xs text-destructive-ink">{geoErr}</p>}
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1">
           <Label htmlFor="mh-lat" className={LABEL}>Latitude</Label>
           <Input id="mh-lat" value={String(shown.lat)} readOnly aria-readonly className={READ_ONLY} />

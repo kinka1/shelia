@@ -76,7 +76,7 @@ export function CameraCapture({ photo, onPhoto, onError }: {
 
   return (
     <div>
-      <div className={`relative mb-3 grid aspect-[4/3] w-full place-items-center overflow-hidden rounded-lg px-3 text-center text-[13px] ${url || live ? 'bg-black text-white/70' : 'border border-dashed border-input bg-muted text-muted-foreground'}`}>
+      <div className={`relative mb-3 grid aspect-[4/3] w-full place-items-center overflow-hidden rounded-lg px-3 text-center text-label ${url || live ? 'bg-black text-white/70' : 'border border-dashed border-input bg-muted text-muted-foreground'}`}>
         {url && !live ? <img src={url} alt="Foto wajah" className="absolute inset-0 h-full w-full object-contain" />
           : live ? 'Kamera aktif. Posisikan wajah di tengah bingkai.'
           : 'Buka kamera atau unggah foto.'}
