@@ -3,63 +3,62 @@
 @tailwind utilities;
 
 /*
- * Design tokens: Metronic (KeenThemes) flavored palette.
+ * Design tokens: admin-panel family palette (docs/2026-12-14-ux-research-2/06-design-system.md §2.1).
  * Consumed by tailwind.config.ts as hsl(var(--x) / <alpha-value>), so
  * opacity modifiers like bg-primary/10 work. The sidebar family stays dark
- * in both themes (Metronic demo1 keeps its dark sidebar on light pages).
+ * in both themes. src/lib/tokens.test.ts checks every pair against WCAG 2.2 AA.
  */
 @layer base {
   :root {
     --background: 0 0% 98%;            /* #FAFAFA page canvas */
-    --foreground: 224 77% 12%;         /* #071437 */
+    --foreground: 224 77.4% 12.2%;     /* #071437 */
     --card: 0 0% 100%;
-    --card-foreground: 224 77% 12%;
+    --card-foreground: 224 77.4% 12.2%;
     --popover: 0 0% 100%;
-    --popover-foreground: 224 77% 12%;
-    --primary: 212 100% 42%;           /* admin 55%; 42% gives white text 4.5:1 */
+    --popover-foreground: 224 77.4% 12.2%;
+    --primary: 213 100% 42%;           /* #0062D6, white text 5.0:1 */
     --primary-foreground: 0 0% 100%;
-    --secondary: 240 12% 96%;          /* light gray action */
+    --secondary: 240 10% 96.1%;        /* #F4F4F6 */
     --secondary-foreground: 224 22% 38%; /* #4B5675 */
-    --muted: 240 12% 96%;
-    --muted-foreground: 224 15% 46%;   /* #646D87, >=4.5:1 on --background and --card */
-    --accent: 240 12% 96%;
-    --accent-foreground: 224 77% 12%;
-    --destructive: 346 94% 56%;        /* #F8285A */
+    --muted: 240 10% 96.1%;
+    --muted-foreground: 225 14.9% 46.1%; /* #646D87 */
+    --accent: 240 10% 96.1%;
+    --accent-foreground: 224 77.4% 12.2%;
+    --destructive: 346 84.3% 44.9%;    /* #D3123F */
     --destructive-foreground: 0 0% 100%;
-    --success: 141 79% 43%;            /* #17C653 */
+    --success: 142 80.1% 35.5%;        /* #12A347 */
     --success-foreground: 0 0% 100%;
-    --warning: 43 100% 48%;            /* #F6B100 */
+    --warning: 43 100% 48.2%;          /* #F6B100 */
     --warning-foreground: 224 77% 12%;
-    --info: 259 81% 57%;               /* #7239EA */
+    --info: 259 80.8% 57.1%;           /* #7239EA */
     --info-foreground: 0 0% 100%;
 
     /*
-      Tinta, bukan isian. Token di atas adalah warna untuk MENGISI bidang
-      (keping ikon, potongan donat, batang), dan dipakai sebagai teks di atas
-      tint nada yang sama mereka gagal WCAG AA: angka hijau 36 piksel di atas
-      kartu `bg-success/10` cuma 2.04:1. Yang di bawah ini adalah warna yang
-      sama, digelapkan sampai lolos 4.5:1 di atas semua latar yang benar benar
-      dipakai teks bernada: kartu putih, latar halaman, tint /10 dan /15, dan
-      pil selisih (`bg-background/70` di atas tint). Kuning `warning` paling
-      parah (1.90:1 di atas putih), dan tintanya tetap amber gelap, bukan
-      navy, supaya angka telat masih terbaca sebagai peringatan.
+      Ink, not fill. The tokens above fill areas (icon chips, bars, dots). As text
+      on their own tint they fail AA, so every coloured text uses its -ink: the
+      same hue, dark enough for 4.5:1 on the card and on the tint.
     */
-    --primary-ink: 212 100% 41%;       /* >=4.60:1 */
-    --success-ink: 141 70% 28%;        /* >=4.63:1 */
-    --warning-ink: 32 95% 32%;         /* #9F5704, >=4.77:1 */
-    --info-ink: 259 81% 54%;           /* >=5.17:1 */
-    --destructive-ink: 346 94% 40%;    /* >=4.66:1 */
-    --border: 240 12% 91%;             /* garis kartu, tabel, pager (mockup --line) */
-    --input: 240 12% 86%;              /* tepi isian */
-    --ring: 212 100% 55%;
+    --primary-ink: 212 100% 41%;       /* #0060D1 */
+    --success-ink: 141 78.1% 26.9%;    /* #0F7A35 */
+    --warning-ink: 32 95.1% 32%;       /* #9F5704 */
+    --info-ink: 263 69.3% 42.2%;       /* #5B21B6 */
+    --destructive-ink: 345 86.8% 38.6%; /* #B80D37 */
+    --border: 240 19% 91.8%;           /* #E6E6EE card, table and pager lines */
+    --input: 233 11.6% 57.8%;          /* #878AA0 field edge, 3:1 */
+    --ring: 213 100% 42%;              /* #0062D6 */
     --radius: 0.625rem;
 
-    --sidebar: 240 20% 15%;            /* #1E1E2D */
-    --sidebar-foreground: 237 11% 64%; /* #9899AC */
-    --sidebar-accent: 240 18% 20%;     /* #2A2A3C hover */
+    --sidebar: 240 20% 14.7%;          /* #1E1E2D */
+    --sidebar-foreground: 237 10.8% 63.5%; /* #9899AC */
+    --sidebar-accent: 240 17.6% 20%;   /* #2A2A3C hover */
     --sidebar-accent-foreground: 0 0% 100%;
     --sidebar-active: 212 100% 55%;
     --sidebar-border: 240 17% 22%;
+
+    /* Inverse surface: toasts and the undo bar. */
+    --inverse: 240 20% 14.7%;          /* #1E1E2D */
+    --inverse-foreground: 0 0% 100%;
+    --inverse-link: 212 100% 77.8%;    /* #8EC2FF */
 
     /*
       The Open Doodles source art hardcodes its accent fill as pink.
@@ -83,53 +82,52 @@
   }
 
   .dark {
-    --background: 240 21% 7%;          /* #0F0F17 */
-    --foreground: 240 18% 97%;         /* #F5F5F8 */
-    --card: 240 20% 13%;               /* #1A1A27 */
-    --card-foreground: 240 18% 97%;
-    --popover: 240 20% 13%;
-    --popover-foreground: 240 18% 97%;
-    --primary: 212 100% 65%;
-    --primary-foreground: 224 77% 12%;
-    --secondary: 240 15% 17%;
-    --secondary-foreground: 240 18% 90%;
-    --muted: 240 15% 15%;
-    --muted-foreground: 237 11% 64%;
-    --accent: 240 15% 17%;
-    --accent-foreground: 240 18% 97%;
-    --destructive: 346 94% 62%;
+    --background: 240 20% 6.9%;        /* #0E0E15 */
+    --foreground: 233 31% 94.3%;       /* #ECEDF5 */
+    --card: 240 17% 10.4%;             /* #16161F */
+    --card-foreground: 233 31% 94.3%;
+    --popover: 240 15.2% 12.9%;        /* #1C1C26 */
+    --popover-foreground: 233 31% 94.3%;
+    --primary: 216 83.6% 52.2%;        /* #1F6FEB, white text 4.6:1 */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 240 14.7% 14.7%;      /* #20202B */
+    --secondary-foreground: 233 31% 94.3%;
+    --muted: 240 14.7% 14.7%;
+    --muted-foreground: 232 14.1% 66.7%; /* #9EA1B6 */
+    --accent: 240 14.7% 14.7%;
+    --accent-foreground: 233 31% 94.3%;
+    --destructive: 346 69.1% 51.8%;    /* #D92F58 */
     --destructive-foreground: 0 0% 100%;
-    --success: 141 70% 52%;
-    --success-foreground: 224 77% 12%;
-    --warning: 43 96% 56%;
+    --success: 141 79.2% 43.3%;        /* #17C653 */
+    --success-foreground: 224 77.4% 12.2%;
+    --warning: 43 100% 48.2%;          /* #F6B100 */
     --warning-foreground: 224 77% 12%;
-    --info: 259 85% 68%;
-    --info-foreground: 224 77% 12%;
+    --info: 259 80.8% 57.1%;           /* #7239EA */
+    --info-foreground: 0 0% 100%;
 
-    /*
-      Mode gelap sudah jauh lebih longgar, jadi tiga di antaranya memang sama
-      dengan tokennya. Ungu dan merah dicerahkan sedikit supaya tetap 4.5:1 di
-      atas tint /25 saat kartunya disorot tetikus.
-    */
-    --primary-ink: 212 100% 65%;       /* >=4.74:1 */
-    --success-ink: 141 70% 52%;        /* >=6.23:1 */
-    --warning-ink: 43 96% 56%;         /* >=6.52:1 */
-    --info-ink: 259 85% 73%;           /* >=4.68:1 */
-    --destructive-ink: 346 94% 66%;    /* >=4.55:1 */
-    --border: 240 17% 20%;             /* #2B2B3D */
-    --input: 240 17% 24%;
-    --ring: 212 100% 65%;
+    --primary-ink: 216 100% 74.5%;     /* #7DB2FF */
+    --success-ink: 142 69.2% 58%;      /* #4ADE80 */
+    --warning-ink: 41 89.2% 63.5%;     /* #F5C04F */
+    --info-ink: 260 100% 82.5%;        /* #C4A6FF */
+    --destructive-ink: 346 100% 73.9%; /* #FF7A99 */
+    --border: 240 14.3% 17.8%;         /* #272734 */
+    --input: 232 12.3% 47.8%;          /* #6B6F89 */
+    --ring: 217 100% 67.8%;            /* #5B9BFF */
 
-    --sidebar: 240 21% 10%;
-    --sidebar-foreground: 237 11% 64%;
-    --sidebar-accent: 240 18% 16%;
+    --sidebar: 240 23.1% 5.1%;         /* #0A0A10 */
+    --sidebar-foreground: 237 10.8% 63.5%;
+    --sidebar-accent: 240 17.6% 13.3%; /* #1C1C28 */
     --sidebar-accent-foreground: 0 0% 100%;
     --sidebar-active: 212 100% 65%;
     --sidebar-border: 240 17% 18%;
 
+    --inverse: 240 17.6% 20%;          /* #2A2A3C */
+    --inverse-foreground: 0 0% 100%;
+    --inverse-link: 212 100% 77.8%;    /* #8EC2FF */
+
     --illustration-accent: 212 75% 45%;
 
-    --code: 240 21% 9%;                /* kartu gelap sudah 13% */
+    --code: 240 21% 9%;                /* dark card is already 10% */
   }
 
   * {

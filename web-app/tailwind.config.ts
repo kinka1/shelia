@@ -83,6 +83,11 @@ export default {
   				'accent-foreground': 'hsl(var(--sidebar-accent-foreground) / <alpha-value>)',
   				active: 'hsl(var(--sidebar-active) / <alpha-value>)',
   				border: 'hsl(var(--sidebar-border) / <alpha-value>)'
+  			},
+  			inverse: {
+  				DEFAULT: 'hsl(var(--inverse) / <alpha-value>)',
+  				foreground: 'hsl(var(--inverse-foreground) / <alpha-value>)',
+  				link: 'hsl(var(--inverse-link) / <alpha-value>)'
   			}
   		},
   		borderRadius: {
