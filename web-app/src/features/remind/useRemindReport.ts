@@ -8,7 +8,7 @@ import { remindPlatforms, remindToday } from '@/lib/remindApi'
  * a lost session is not a logout; only the Keluar buttons report `false`.
  */
 export function useRemindReport(p: {
-  /** log: the merged flag, MagangHub sent and the logbook too when connected (see logDone). */
+  /** log: today's MagangHub log is sent. The internal Logbook is not part of the Telegram report. */
   date: string; sheliaToken: string | null; sheliaName?: string; sheliaToday: any; mhConnected: boolean; log: boolean
 }) {
   const { date, sheliaToken, sheliaName, mhConnected, log } = p
