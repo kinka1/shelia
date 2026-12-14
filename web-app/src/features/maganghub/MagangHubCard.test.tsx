@@ -3,14 +3,17 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Toaster, toast } from 'sonner'
 import { MagangHubCard } from './MagangHubCard'
 import { stubExt } from '@/test/ext'
+import { LB_URL } from '@/lib/logbook'
 
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status })
 const L = 'x'.repeat(100)
 const TODAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date())
 const fill = () => { for (const n of ['Aktivitas', 'Pembelajaran', 'Kendala']) fireEvent.change(screen.getByRole('textbox', { name: n }), { target: { value: L } }) }
 /** MagangHub reads (fetch) answer with these rows; the extension answers `answer` for token/send. */
-function setup({ rows = [] as unknown[], answer = (_m: any): any => ({ ok: true, status: 201 }), installed = true, status = 200 } = {}) {
-  vi.stubGlobal('fetch', vi.fn(async () => (status === 200 ? json({ data: rows, total: rows.length }) : json({}, status))))
+function setup({ rows = [] as unknown[], answer = (_m: any): any => ({ ok: true, status: 201 }), installed = true, status = 200,
+  lb = (_r: any): unknown => ({ status: 'error', message: 'logbook tidak dipakai di tes ini' }) } = {}) {
+  vi.stubGlobal('fetch', vi.fn(async (u: string, i?: RequestInit) => (u === LB_URL ? json(lb(JSON.parse(String(i!.body))))
+    : status === 200 ? json({ data: rows, total: rows.length }) : json({}, status))))
   return installed ? stubExt((m) => (m.type === 'hello' ? { ok: true, version: '1.1.0' } : answer(m))) : null
 }
 const sends = (s: ReturnType<typeof setup>) => s!.mock.calls.filter(([, m]) => m.type === 'send').map(([, m]) => m.body)
@@ -351,5 +354,78 @@ describe('MagangHubCard Keluar', () => {
     await waitFor(() => expect(localStorage.getItem('maganghub.draft')).toBeNull())
     expect(localStorage.getItem('generate.settings')).toBeNull()
     await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([u, i]) => u === '/remind-api/me' && (i as RequestInit)?.body === JSON.stringify({ maganghub: false }))).toBe(true))
+  })
+})
+
+const AUTH = { email: 'a@b.c', pin: '012345', user: { userId: 'MH1', nama: 'Ayu', mentorId: 'MNT1' } }
+const lbRows = (rows: unknown[]) => ({ status: 'success', data: { dailyActivities: rows } })
+const lbCalls = () => vi.mocked(fetch).mock.calls.filter(([u]) => u === LB_URL).map(([, i]) => JSON.parse(String((i as RequestInit).body)))
+
+describe('MagangHubCard logbook', () => {
+  it('not connected: a Hubungkan line, and no logbook call', async () => {
+    setup()
+    render(<MagangHubCard />)
+    expect(await screen.findByText('Logbook belum terhubung')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Hubungkan' })).toBeInTheDocument()
+    expect(lbCalls()).toEqual([])
+  })
+
+  it('Hubungkan saves the login and checks today', async () => {
+    setup({ lb: (r) => (r.action === 'login' ? { status: 'success', user: AUTH.user } : lbRows([])) })
+    render(<MagangHubCard />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Hubungkan' }))
+    expect(await screen.findByRole('dialog', { name: 'Hubungkan Logbook' })).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'a@b.c' } })
+    fireEvent.change(screen.getByLabelText('PIN'), { target: { value: '012345' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Masuk' }))
+    expect(await screen.findByText('Juga dikirim ke Logbook · Ayu')).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem('logbook.auth')!)).toEqual(AUTH)
+    expect(lbCalls().map((r) => r.action)).toEqual(['login', 'getData'])
+  })
+
+  it('a failed login shows the message and saves nothing', async () => {
+    setup({ lb: () => ({ status: 'error', message: 'PIN salah' }) })
+    render(<MagangHubCard />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Hubungkan' }))
+    fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'a@b.c' } })
+    fireEvent.change(screen.getByLabelText('PIN'), { target: { value: '1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Masuk' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('PIN salah')
+    expect(localStorage.getItem('logbook.auth')).toBeNull()
+  })
+
+  it('a row for today already: Logbook terisi', async () => {
+    localStorage.setItem('logbook.auth', JSON.stringify(AUTH))
+    const todayText = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())
+    setup({ lb: () => lbRows([{ No: '1', Date: todayText }]) })
+    render(<MagangHubCard />)
+    expect(await screen.findByText('Logbook terisi')).toBeInTheDocument()
+  })
+
+  it('a changed PIN shows the message and Keluar', async () => {
+    localStorage.setItem('logbook.auth', JSON.stringify(AUTH))
+    setup({ lb: () => ({ status: 'error', message: 'PIN salah' }) })
+    render(<MagangHubCard />)
+    expect(await screen.findByText(/Belum bisa memastikan logbook hari ini/)).toHaveTextContent('PIN salah')
+    expect(screen.getByRole('button', { name: 'Cek lagi' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Keluar dari Logbook' })).toBeInTheDocument()
+  })
+
+  it('Keluar dari Logbook forgets only the logbook', async () => {
+    localStorage.setItem('logbook.auth', JSON.stringify(AUTH))
+    setup({ lb: () => lbRows([]) })
+    render(<MagangHubCard />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Keluar dari Logbook' }))
+    expect(await screen.findByRole('button', { name: 'Hubungkan' })).toBeInTheDocument()
+    expect(localStorage.getItem('logbook.auth')).toBeNull()
+    expect(localStorage.getItem('maganghub.token')).toBe('mh-tok')
+  })
+
+  it('reports the logbook state up', async () => {
+    localStorage.setItem('logbook.auth', JSON.stringify(AUTH))
+    setup({ lb: () => lbRows([]) })
+    const onLogbook = vi.fn()
+    render(<MagangHubCard onLogbook={onLogbook} />)
+    await waitFor(() => expect(onLogbook).toHaveBeenLastCalledWith({ connected: true, sent: false, error: false }))
   })
 })

@@ -14,6 +14,8 @@ import { LocationPicker, OFFICE, jitter } from './LocationPicker'
 import { MhConnect, MhConnectPanel } from './MhConnect'
 import { GenerateLog } from './GenerateLog'
 import { useMhToken } from './useMhToken'
+import { useLogbook } from './useLogbook'
+import { LogbookRow } from './LogbookRow'
 import { remindPlatforms } from '@/lib/remindApi'
 
 const FIELDS = [
@@ -43,11 +45,17 @@ function readDraft(date: string): Draft | null {
 
 const hhmm = (d: Date) => d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false }).replace('.', ':')
 
-export function MagangHubCard({ onSentAt, onConnected }: { onSentAt?: (sentAt: string | null) => void; onConnected?: (ok: boolean) => void }) {
+type LbReport = { connected: boolean; sent: boolean; error: boolean }
+export function MagangHubCard({ onSentAt, onConnected, onLogbook }: {
+  onSentAt?: (sentAt: string | null) => void; onConnected?: (ok: boolean) => void; onLogbook?: (s: LbReport) => void
+}) {
   const mh = useMhToken()
   // The page's status card shows the same connection, so it hears about every change.
   useEffect(() => { onConnected?.(mh.status === 'ok') }, [mh.status, onConnected])
   const date = todayWIB() // locked to today, like MagangHub's own form
+  const lb = useLogbook(date)
+  // The status card counts the logbook only while it is connected in this browser.
+  useEffect(() => { onLogbook?.({ connected: !!lb.auth, sent: lb.status === 'sent', error: lb.status === 'error' }) }, [lb.auth, lb.status, onLogbook])
   const [draft] = useState(() => readDraft(date))
   const [v, setV] = useState<Record<Key, string>>(draft?.v ?? { activity_log: '', lesson_learned: '', obstacles: '' })
   const [sentAt, setSentAt] = useState<string | null>(null)
@@ -170,6 +178,7 @@ export function MagangHubCard({ onSentAt, onConnected }: { onSentAt?: (sentAt: s
             </div>
           )
         })}
+        <LogbookRow lb={lb} />
         <div className="flex items-center gap-2.5">
               {today === 'checking' ? <span className="text-xs text-muted-foreground">Memeriksa log hari ini…</span>
                 : today === 'error' ? (
