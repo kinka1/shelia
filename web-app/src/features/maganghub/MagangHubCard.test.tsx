@@ -12,7 +12,7 @@ const fill = () => { for (const n of ['Aktivitas', 'Pembelajaran', 'Kendala']) f
 /** MagangHub reads (fetch) answer with these rows; the extension answers `answer` for token/send. */
 function setup({ rows = [] as unknown[], answer = (_m: any): any => ({ ok: true, status: 201 }), installed = true, status = 200,
   lb = (_r: any): unknown => ({ status: 'error', message: 'logbook tidak dipakai di tes ini' }) } = {}) {
-  vi.stubGlobal('fetch', vi.fn(async (u: string, i?: RequestInit) => (u === LB_URL ? json(lb(JSON.parse(String(i!.body))))
+  vi.stubGlobal('fetch', vi.fn(async (u: string, i?: RequestInit) => (u === LB_URL ? json(await lb(JSON.parse(String(i!.body))))
     : status === 200 ? json({ data: rows, total: rows.length }) : json({}, status))))
   return installed ? stubExt((m) => (m.type === 'hello' ? { ok: true, version: '1.1.0' } : answer(m))) : null
 }
@@ -507,6 +507,42 @@ describe('MagangHubCard logbook send', () => {
     expect(await screen.findByText('Logbook terisi')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(saves()[0].data.activities).toBe('TEKS')
+  })
+
+  it('while the logbook still saves, the dialog says MagangHub is already sent', async () => {
+    let release!: () => void
+    setup({ lb: (r) => (r.action === 'getData' ? lbRows([]) : new Promise((res) => { release = () => res({ status: 'success' }) })) })
+    render(<MagangHubCard />)
+    await kirimBoth()
+    expect(await screen.findByText('MagangHub: Terkirim')).toBeInTheDocument()
+    expect(screen.getByText('Logbook: Mengirim…')).toBeInTheDocument()
+    release()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('a changed PIN can be fixed from the Terkirim view', async () => {
+    setup({
+      rows: [{ date: TODAY, created_at: `${TODAY}T08:01:00`, activity_log: 'TEKS' }],
+      lb: (r) => (r.pin !== 'baru' ? { status: 'error', message: 'PIN salah' } : r.action === 'login' ? { status: 'success', user: AUTH.user } : lbRows([])),
+    })
+    render(<MagangHubCard />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Hubungkan ulang' }))
+    expect(screen.getByLabelText('Email')).toHaveValue('a@b.c')
+    fireEvent.change(screen.getByLabelText('PIN'), { target: { value: 'baru' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Masuk' }))
+    expect(await screen.findByRole('button', { name: 'Kirim ke Logbook' })).toBeEnabled()
+    expect(JSON.parse(localStorage.getItem('logbook.auth')!).pin).toBe('baru')
+  })
+
+  it('a PIN that stops working at send time offers Hubungkan ulang', async () => {
+    let pinOk = true
+    setup({ rows: [{ date: TODAY, created_at: `${TODAY}T08:01:00`, activity_log: 'TEKS' }], lb: () => (pinOk ? lbRows([]) : { status: 'error', message: 'PIN salah' }) })
+    render(<MagangHubCard />)
+    const btn = await screen.findByRole('button', { name: 'Kirim ke Logbook' })
+    pinOk = false
+    fireEvent.click(btn)
+    expect(await screen.findByRole('alert')).toHaveTextContent('PIN salah')
+    expect(screen.getByRole('button', { name: 'Hubungkan ulang' })).toBeInTheDocument()
   })
 
   it('not connected: the dialog and the send stay exactly as before', async () => {

@@ -75,6 +75,7 @@ export function MagangHubCard({ onSentAt, onConnected, onLogbook }: {
   const [generating, setGenerating] = useState(false) // fields read-only so a Generate can't overwrite typing
   const [sendErr, setSendErr] = useState('')
   const [lbNote, setLbNote] = useState('') // the logbook's result when MagangHub failed
+  const [prog, setProg] = useState<{ mh: string; lb: string } | null>(null) // per destination, while both are sending
   const lbWill = lb.status === 'open' // this send also adds today's logbook row
 
   // One log per day: sending stays locked until MagangHub confirms today has none.
@@ -120,12 +121,17 @@ export function MagangHubCard({ onSentAt, onConnected, onLogbook }: {
     const now = await check()
     if (now && 'sentAt' in now) { setSending(false); setConfirming(false); toast.info('Log hari ini sudah terkirim, tidak dikirim lagi.'); return }
     if (now && 'error' in now) { setSending(false); setSendErr('Belum bisa memastikan log hari ini, jadi tidak dikirim. Coba lagi.'); return }
-    // Both start together, so the logbook never delays MagangHub; a logbook call ends within 20 s.
+    // Both start together, so the logbook never delays MagangHub. The logbook send (a check, then a save) ends
+    // within 40 s; until then the dialog shows each destination, so a MagangHub success is visible at once.
     // ponytail: if MagangHub fails after the logbook saved and Aktivitas is edited, the logbook keeps the first text.
-    const lbRun = lbWill ? lb.send(v.activity_log) : Promise.resolve(null)
+    if (lbWill) setProg({ mh: 'Mengirim…', lb: 'Mengirim…' })
+    const lbRun = lbWill
+      ? lb.send(v.activity_log).then((l) => { setProg((p) => p && { ...p, lb: 'ok' in l ? 'Terkirim' : `Gagal, ${l.error}` }); return l })
+      : Promise.resolve(null)
     const r = await extSend(sendBody({ date, ...v, latitude: at.lat, longitude: at.lng }))
+    setProg((p) => p && { ...p, mh: 'ok' in r && r.ok ? 'Terkirim' : 'Gagal' })
     const l = await lbRun
-    setSending(false)
+    setSending(false); setProg(null)
     if ('ok' in r && r.ok) {
       try { localStorage.removeItem(DRAFT) } catch { /* storage blocked */ }
       setConfirming(false)
@@ -234,6 +240,12 @@ export function MagangHubCard({ onSentAt, onConnected, onLogbook }: {
           </div>
           {sendErr && <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-[13px] text-destructive-ink">{sendErr}</p>}
           {lbNote && <p className="text-[13px] text-muted-foreground">{lbNote}</p>}
+          {prog && (
+            <ul aria-live="polite" className="text-[13px] text-muted-foreground">
+              <li>MagangHub: {prog.mh}</li>
+              <li>Logbook: {prog.lb}</li>
+            </ul>
+          )}
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setConfirming(false)}>Batal</Button>
             <Button disabled={sending} onClick={() => void sendViaExtension()}>{sending ? 'Mengirim…' : lbWill ? 'Kirim ke MagangHub dan Logbook' : 'Kirim ke MagangHub'}</Button>

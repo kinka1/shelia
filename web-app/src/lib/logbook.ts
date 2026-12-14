@@ -1,7 +1,7 @@
 // The company logbook (a Google Apps Script web app). Called straight from the browser: it allows any origin,
 // and each call carries the email and PIN (the logbook has no token). Never throws.
 import { loggedFetch } from './apiLog'
-import { repoLinks, type Settings } from './gitCommits'
+import { parseRepo, repoLinks, type Settings } from './gitCommits'
 
 export const LB_URL = 'https://script.google.com/macros/s/AKfycbxhonQWiEiUkyLvGAHqhAl1-k5qVUWbfIDZmoLYfFep5ux9cYPBwGFe9d8xYJ8NoSH8TQ/exec'
 const KEY = 'logbook.auth'
@@ -95,11 +95,14 @@ export async function lbSend(auth: LbAuth, date: string, activities: string, evi
   return 'error' in b ? (b as Err) : { ok: true }
 }
 
-/** First repo link from the Generate settings (read directly: no DeepSeek key needed), or ''. */
+/** First repo link from the Generate settings (read directly: no DeepSeek key needed), as a plain https link:
+ *  the sheet is read by mentors and HR, so a token in the URL or an ssh path never goes there. '' when none. */
 export function lbEvidence(): string {
   try {
     const s = JSON.parse(localStorage.getItem('generate.settings') || 'null') as Settings | null
-    return (s && repoLinks(s)[0]?.url.trim()) || ''
+    const url = s && repoLinks(s)[0]?.url
+    const r = url ? parseRepo(url) : null
+    return r ? `https://${r.host}/${r.path}` : ''
   } catch { return '' }
 }
 

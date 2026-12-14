@@ -104,6 +104,15 @@ describe('logbook client', () => {
     localStorage.clear(); expect(lbEvidence()).toBe('')
   })
 
+  it('lbEvidence sends a clean https link, never a token or an ssh path', () => {
+    localStorage.setItem('generate.settings', JSON.stringify({ repos: [{ url: 'https://oauth2:glpat-secret@gitlab.com/o/r.git', token: 'T' }] }))
+    expect(lbEvidence()).toBe('https://gitlab.com/o/r')
+    localStorage.setItem('generate.settings', JSON.stringify({ repos: [{ url: 'git@gitlab.com:o/r.git', token: 'T' }] }))
+    expect(lbEvidence()).toBe('https://gitlab.com/o/r')
+    localStorage.setItem('generate.settings', JSON.stringify({ repos: [{ url: 'not a url', token: 'T' }] }))
+    expect(lbEvidence()).toBe('')
+  })
+
   it('logDone', () => {
     expect(logDone({ mhSent: false, lbConnected: false, lbSent: false })).toBe(false)
     expect(logDone({ mhSent: true, lbConnected: false, lbSent: false })).toBe(true)

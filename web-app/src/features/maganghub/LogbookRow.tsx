@@ -20,6 +20,9 @@ export function LogbookRow({ lb, sendText }: { lb: Logbook; sendText?: string })
     setBusy(false)
     if ('ok' in r) toast.success('Logbook terisi')
   }
+  const ulang = (
+    <Button type="button" variant="outline" size="sm" className={SMALL} onClick={() => setOpen(true)}>Hubungkan ulang</Button>
+  )
   const keluar = (
     <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" aria-label="Keluar dari Logbook"
       onClick={() => { lb.disconnect(); toast('Keluar dari Logbook di halaman ini') }}>Keluar</Button>
@@ -39,6 +42,7 @@ export function LogbookRow({ lb, sendText }: { lb: Logbook; sendText?: string })
     <span className="text-warning-ink">Belum bisa memastikan logbook hari ini: {lb.error}</span>
     <span className="flex-1" />
     <Button type="button" variant="outline" size="sm" className={SMALL} onClick={lb.recheck}>Cek lagi</Button>
+    {ulang}
     {keluar}
   </>)
   else if (sendText !== undefined) body = (<>
@@ -47,7 +51,10 @@ export function LogbookRow({ lb, sendText }: { lb: Logbook; sendText?: string })
     <Button type="button" size="sm" className={SMALL} disabled={busy || !sendText.trim()} onClick={() => void kirim()}>
       {busy ? 'Mengirim…' : 'Kirim ke Logbook'}
     </Button>
-    {lb.error && <p role="alert" className="w-full text-xs text-destructive-ink">{lb.error}</p>}
+    {lb.error && <>
+      <p role="alert" className="w-full text-xs text-destructive-ink">{lb.error}</p>
+      {ulang}
+    </>}
   </>)
   else body = (<>
     <span className="text-muted-foreground">Juga dikirim ke Logbook · {lb.auth?.user.nama || lb.auth?.email}</span>
@@ -58,14 +65,16 @@ export function LogbookRow({ lb, sendText }: { lb: Logbook; sendText?: string })
   return (
     <div id="form-logbook" className="mb-3 flex scroll-mt-20 flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-[13px]">
       {body}
-      <ConnectDialog open={open} onOpenChange={setOpen} connect={lb.connect} />
+      <ConnectDialog open={open} onOpenChange={setOpen} connect={lb.connect} defaultEmail={lb.auth?.email} />
     </div>
   )
 }
 
 /** No <form>: this sits inside the MagangHub form and must not submit it. */
-function ConnectDialog({ open, onOpenChange, connect }: { open: boolean; onOpenChange: (o: boolean) => void; connect: Logbook['connect'] }) {
-  const [email, setEmail] = useState('')
+function ConnectDialog({ open, onOpenChange, connect, defaultEmail }: {
+  open: boolean; onOpenChange: (o: boolean) => void; connect: Logbook['connect']; defaultEmail?: string
+}) {
+  const [email, setEmail] = useState(defaultEmail ?? '') // Hubungkan ulang after a PIN change keeps the email
   const [pin, setPin] = useState('')
   const [show, setShow] = useState(false)
   const [busy, setBusy] = useState(false)

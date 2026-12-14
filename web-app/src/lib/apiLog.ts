@@ -100,7 +100,7 @@ export function explain(e: LogEntry): { bad: boolean; title: string; text: strin
   const msg = typeof b.message === 'string' ? b.message : ''
   if (e.status === null) return { bad: true, title: 'Gagal terhubung', text: 'Tidak bisa terhubung ke server.' }
   // The logbook answers HTTP 200 with { status: 'error', message } when it refuses.
-  if (b.status === 'error') return { bad: true, title: 'Gagal', text: msg || 'Permintaan ditolak.' }
+  if (e.status < 400 && b.status === 'error') return { bad: true, title: 'Gagal', text: msg || 'Permintaan ditolak.' }
   if (e.status < 400) return { bad: false, title: 'Berhasil', text: msg || 'Permintaan berhasil.' }
   const title = `Gagal (${e.status})`
   if (e.status === 401 || e.status === 403) return { bad: true, title, text: 'Sesi atau token tidak berlaku. Masuk lagi.' }

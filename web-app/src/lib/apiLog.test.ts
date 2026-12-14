@@ -107,6 +107,12 @@ describe('explain', () => {
   it('explains a 200 answer with status error as a failure', () => {
     expect(explain({ ...mk('a', 1), status: 200, resBody: { status: 'error', message: 'PIN salah' } })).toEqual({ bad: true, title: 'Gagal', text: 'PIN salah' })
   })
+  it('keeps Shelia 4xx details when its body also says status error', () => {
+    const r = explain({ ...mk('a', 1), status: 422, resBody: { status: 'error', message: 'X', error_code: 'ERR-1' } })
+    expect(r.title).toBe('Gagal (422)')
+    expect(r.text).toContain('ERR-1')
+    expect(explain({ ...mk('a', 1), status: 401, resBody: { status: 'error', message: 'X' } }).text).toBe('Sesi atau token tidak berlaku. Masuk lagi.')
+  })
   it('explains success, network error and auth failure', () => {
     expect(explain(mk('a', 1))).toEqual({ bad: false, title: 'Berhasil', text: 'Permintaan berhasil.' })
     expect(explain({ ...mk('a', 1), resBody: { message: 'Oke' } }).text).toBe('Oke')
