@@ -248,7 +248,7 @@ export function MagangHubCard({ onSentAt, onConnected, onLogbook, visible = true
           )
         })}
         <LogbookRow lb={lb} />
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 max-md:sticky max-md:bottom-[calc(4rem+env(safe-area-inset-bottom))] max-md:z-10 max-md:-mx-5 max-md:border-t max-md:bg-card max-md:px-5 max-md:py-3">
               {today === 'checking' ? <span className="text-xs text-muted-foreground">Memeriksa log hari ini…</span>
                 : offline ? <span className="text-xs text-muted-foreground">Butuh koneksi internet.</span>
                 : !canSend ? <span className="text-xs text-muted-foreground">Hubungkan MagangHub dulu untuk mengirim.</span>

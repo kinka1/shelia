@@ -115,6 +115,14 @@ describe('MagangHubCard sending', () => {
     expect((screen.getByRole('textbox', { name: 'Aktivitas' }) as HTMLTextAreaElement).value.length).toBeGreaterThanOrEqual(100)
   })
 
+  it('on a phone the Kirim log row sticks above the bottom bar', async () => {
+    setup()
+    render(<MagangHubCard />)
+    const btn = await screen.findByRole('button', { name: 'Kirim log' })
+    expect(btn.parentElement!.className).toMatch(/max-md:sticky/)
+    expect(btn.parentElement!.className).toMatch(/max-md:bottom-\[calc\(4rem\+env\(safe-area-inset-bottom\)\)\]/)
+  })
+
   it('cancel sends nothing, and nothing ever goes to our server', async () => {
     const s = setup()
     render(<MagangHubCard />)

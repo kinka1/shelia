@@ -252,3 +252,9 @@ html.theming::view-transition-new(root) {
   outline: 2px solid hsl(var(--inverse-link));
   outline-offset: 2px;
 }
+
+/* M1: the Hari ini panel swap. The old panel fades and rises 6 px, the new one rises 10 px into place. */
+::view-transition-old(hari-panel) { animation: hari-out var(--dur-fade) var(--ease-in) both; }
+::view-transition-new(hari-panel) { animation: hari-in var(--dur-enter) var(--ease-out) both; }
+@keyframes hari-out { to { opacity: 0; transform: translateY(-6px); } }
+@keyframes hari-in { from { opacity: 0; transform: translateY(10px); } }

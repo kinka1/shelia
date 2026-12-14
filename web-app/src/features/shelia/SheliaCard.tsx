@@ -199,9 +199,11 @@ export function SheliaCard({ today, shifts, loading, reload, error, offline = fa
                 {activeBypass && <Note tone="info">Verifikasi wajah gagal 3 kali. Absen tetap bisa dikirim dengan foto ini, tetapi akan diperiksa HR.</Note>}
                 {formError && <Note tone="destructive">{formError}</Note>}
                 {step === 3 && (
+                  <div className="max-md:sticky max-md:bottom-[calc(4rem+env(safe-area-inset-bottom))] max-md:z-10 max-md:-mx-5 max-md:border-t max-md:bg-card max-md:px-5 max-md:py-3">
                   <Button type="submit" className="w-full" disabled={!!busy || blockedOutside || faceBroken || offline}>
                     {busy || (isIn ? 'Check-in' : 'Check-out') + (activeBypass ? ' (HR review)' : '')}
                   </Button>
+                  </div>
                 )}
               </form>
             )}
