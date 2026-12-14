@@ -35,7 +35,7 @@ describe('listAttendance', () => {
     expect(s.url).toMatch(/\/api\/admin\/attendances$/)
     expect(s.method).toBe('POST')
     expect(s.body).toEqual({ start_date: '2026-11-18', end_date: '2026-11-18', per_page: 100, search: 'budi' })
-    expect(rows).toEqual([{ id: 'u1', date: '2026-11-18', name: 'Budi', nik: '', hrOpen: false, checkIn: '2026-11-18 08:40', checkOut: null, status: 'late' }])
+    expect(rows).toEqual([{ id: 'u1', date: '2026-11-18', name: 'Budi', nik: '', hrOpen: false, checkIn: '2026-11-18 08:40', checkInSec: '00', checkOut: null, status: 'late' }])
     expect(total).toBe(1)
   })
 
@@ -78,6 +78,14 @@ describe('listAttendance range and fields', () => {
     const r = await listAttendance('2026-12-08', '2026-12-14', '')
     expect(JSON.parse(String((f.mock.calls[0] as unknown as [string, RequestInit])[1].body))).toMatchObject({ start_date: '2026-12-08', end_date: '2026-12-14' })
     expect(r.rows.map((x) => [x.nik, x.hrOpen])).toEqual([['123', true], ['', false]])
+  })
+  it('keeps the seconds of the check-in, in either time format', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data: { data: [
+      { id: 'a', attendance_date: '2026-12-14', status: 'late', employee: {}, check_in_record: { check_in_time: '2026-12-14T01:40:42.000000Z' } },
+      { id: 'b', attendance_date: '2026-12-14', status: 'late', employee: {}, check_in_record: { check_in_time: '2026-12-14 08:41:07' } },
+    ] } }), { status: 200 })))
+    const r = await listAttendance('2026-12-14', '2026-12-14', '')
+    expect(r.rows.map((x) => [x.checkIn, x.checkInSec])).toEqual([['2026-12-14 08:40', '42'], ['2026-12-14 08:41', '07']])
   })
 })
 

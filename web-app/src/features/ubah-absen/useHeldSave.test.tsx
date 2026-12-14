@@ -54,6 +54,34 @@ describe('useHeldSave', () => {
     await act(async () => { vi.advanceTimersByTime(10_000) })
     expect(onResult).toHaveBeenCalledWith(job(), err)
   })
+  it('the Batalkan toast goes away when the save is sent, and a late Batalkan says it was sent', async () => {
+    const dismiss = vi.spyOn(toast, 'dismiss')
+    const info = vi.spyOn(toast, 'info')
+    const { send, h } = setup()
+    act(() => h.result.current.hold(job()))
+    await act(async () => { vi.advanceTimersByTime(10_000) })
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(dismiss).toHaveBeenCalledWith('held-u1')
+    act(() => h.result.current.cancel('u1'))
+    expect(info).toHaveBeenCalledWith('Sudah terkirim, tidak bisa dibatalkan.')
+  })
+  it('leaving the page removes the Batalkan toast too', () => {
+    const dismiss = vi.spyOn(toast, 'dismiss')
+    const { h } = setup()
+    act(() => h.result.current.hold(job()))
+    h.unmount()
+    expect(dismiss).toHaveBeenCalledWith('held-u1')
+  })
+  it('stays held while the PATCH is on its way', async () => {
+    let done!: () => void
+    const { onResult, h } = setup(vi.fn(() => new Promise<void>((r) => { done = r })))
+    act(() => h.result.current.hold(job()))
+    await act(async () => { vi.advanceTimersByTime(10_000) })
+    expect(h.result.current.held.has('u1')).toBe(true)
+    await act(async () => { done() })
+    expect(h.result.current.held.has('u1')).toBe(false)
+    expect(onResult).toHaveBeenCalledWith(job(), null)
+  })
   it('asks before closing the tab while a save is held', () => {
     const { h } = setup()
     const fire = () => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented }

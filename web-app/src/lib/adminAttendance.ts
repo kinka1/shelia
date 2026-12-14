@@ -10,6 +10,7 @@ export interface AdminRow {
   nik: string
   hrOpen: boolean // an HR review is open: the server refuses edits (ERR-HR-085)
   checkIn: string | null // 'YYYY-MM-DD HH:MM' WIB
+  checkInSec?: string // its seconds, so an edit that keeps the time sends it unchanged
   checkOut: string | null
   status: string
 }
@@ -36,6 +37,7 @@ const toRow = (r: any): AdminRow => ({
   nik: String(r.employee?.nik ?? ''),
   hrOpen: !!r.needs_hr_review && !['approved', 'rejected'].includes(String(r.hr_review_status ?? '').toLowerCase()),
   checkIn: toWib(r.check_in_record?.check_in_time),
+  checkInSec: String(r.check_in_record?.check_in_time ?? '').match(/[T ]\d\d:\d\d:(\d\d)/)?.[1] ?? '00', // zones shift whole minutes: seconds stay
   checkOut: toWib(r.check_out_record?.check_out_time),
   status: String(r.status ?? ''),
 })

@@ -139,6 +139,15 @@ describe('UbahAbsen', () => {
     expect(lists(f)).toHaveLength(1)
   })
 
+  it('a network failure says the result is not known', async () => {
+    stub(() => { throw new TypeError('Failed to fetch') })
+    ui()
+    await saveBudi()
+    await pass(10_000)
+    const budi = screen.getByRole('cell', { name: 'Budi' }).closest('tr')!
+    expect(await within(budi).findByText(/Hasil belum pasti/)).toBeInTheDocument()
+  })
+
   it('a refusal shows on the row with Ubah lagi', async () => {
     const f = stub(() => json({ status: 'error', message: 'Jam masuk tidak valid', error_code: 'ERR-VAL-001' }, 422))
     ui()

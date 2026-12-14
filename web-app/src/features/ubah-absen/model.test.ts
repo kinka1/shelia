@@ -23,6 +23,9 @@ describe('ubah absen model', () => {
     expect(isLate('completedlate')).toBe(true)
     expect(isLate('checked_in')).toBe(false)
     expect(isLate('pending_review')).toBeNull()
+    expect(isLate('Completedlate')).toBe(true)
+    expect(sendStatus('Completed', false)).toBe('completed') // legacy capitals keep their family
+    expect(sendStatus('LATE', false)).toBe('checked_in')
   })
   it('offers H-1, H, H+1 across a month end', () => expect(dayChoices('2026-12-31')).toEqual(['2026-12-30', '2026-12-31', '2027-01-01']))
   it('writes times with a dot', () => { expect(clock('2026-12-13 08:05')).toBe('08.05'); expect(clock(null)).toBe('') })

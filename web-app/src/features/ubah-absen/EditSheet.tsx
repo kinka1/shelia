@@ -29,7 +29,8 @@ const Field = ({ label, children }: { label: string; children: ReactNode }) => (
 export function EditSheet({ row, now, onClose, onSave }: { row: AdminRow; now: Date; onClose: () => void; onSave: (at: string, status: CheckInStatus) => void }) {
   const phone = useMedia('(max-width: 767px)')
   const [day, setDay] = useState((row.checkIn ?? row.date).slice(0, 10))
-  const [time, setTime] = useState(row.checkIn?.slice(11, 16) ?? '08:00')
+  const [time, setTimeRaw] = useState(row.checkIn?.slice(11, 16) ?? '08:00')
+  const setTime = (v: string) => setTimeRaw(v.slice(0, 5)) // a browser may add seconds
   const [late, setLate] = useState<boolean | null>(isLate(row.status))
   const at = `${day} ${time}`
   const limit = time ? limitError(at, row, now) : 'Isi jam masuk.'
@@ -52,7 +53,7 @@ export function EditSheet({ row, now, onClose, onSave }: { row: AdminRow; now: D
             <Tag tone={tag.tone} label={tag.label} />
           </div>
         </section>
-        <form className="flex flex-col gap-5" onSubmit={(e) => { e.preventDefault(); if (ok) onSave(at, sendStatus(row.status, late!)) }}>
+        <form className="flex flex-col gap-5" onSubmit={(e) => { e.preventDefault(); if (ok) onSave(at === row.checkIn ? `${at}:${row.checkInSec ?? '00'}` : at, sendStatus(row.status, late!)) }}>
           <Field label="Jam masuk">
             <Choice label="Hari" value={day} onPick={setDay} options={dayChoices(row.date).map((d) => [d, dayLabel(d)])} />
             <Input type="time" aria-label="Jam masuk" value={time} onChange={(e) => setTime(e.target.value)} className="w-32 tabular-nums" />

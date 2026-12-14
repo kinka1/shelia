@@ -25,14 +25,15 @@ export function tagOf(r: AdminRow): { label: string; tone: Tone; chip: RowChip }
 export const clock = (s: string | null) => (s ? s.slice(11, 16).replace(':', '.') : '')
 
 /** On time or late from the recorded code; null when the code is not one the edit takes. */
-export function isLate(recorded: string): boolean | null {
+export function isLate(code: string): boolean | null {
+  const recorded = code.toLowerCase() // legacy rows say Completed, LATE, ...
   if (recorded === 'late' || recorded === 'completedlate') return true
   if (recorded === 'checked_in' || recorded === 'completed') return false
   return null
 }
 /** The record keeps its code family: completed/completedlate (V1 after check-out) or checked_in/late. */
-export const sendStatus = (recorded: string, late: boolean): CheckInStatus =>
-  recorded === 'completed' || recorded === 'completedlate' ? (late ? 'completedlate' : 'completed') : late ? 'late' : 'checked_in'
+export const sendStatus = (code: string, late: boolean): CheckInStatus =>
+  ['completed', 'completedlate'].includes(code.toLowerCase()) ? (late ? 'completedlate' : 'completed') : late ? 'late' : 'checked_in'
 
 const shift = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 864e5).toISOString().slice(0, 10)
 /** The backend takes a check-in from the day before the work date to the end of the day after. */

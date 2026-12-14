@@ -48,6 +48,12 @@ describe('EditSheet', () => {
     fireEvent.click(simpan())
     expect(onSave).toHaveBeenCalledWith('2026-12-14 07:00', 'late')
   })
+  it('a status-only edit keeps the recorded seconds', () => {
+    const onSave = ui(row({ checkInSec: '42' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Tepat waktu' }))
+    fireEvent.click(simpan())
+    expect(onSave).toHaveBeenCalledWith('2026-12-13 08:05:42', 'completed')
+  })
   it('the check-out is locked', () => {
     ui()
     expect(screen.getByText('Jam pulang belum bisa diubah dari Phoenix.')).toBeInTheDocument()

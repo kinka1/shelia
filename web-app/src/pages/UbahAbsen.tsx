@@ -87,7 +87,10 @@ export default function UbahAbsen() {
 
   const onResult = useCallback((job: Job, err: unknown | null) => {
     if (err) {
-      const text = err instanceof ApiError && err.code === 'ERR-HR-043' ? 'Absen Anda tidak bisa diubah di sini.' : failText(err, 'Gagal mengubah absen.')
+      const code = err instanceof ApiError ? err.code : 'NETWORK'
+      // No answer: the write may have reached Shelia, so it is not called a failure.
+      const text = code === 'NETWORK' ? 'Hasil belum pasti. Muat ulang daftar untuk memeriksa.'
+        : code === 'ERR-HR-043' ? 'Absen Anda tidak bisa diubah di sini.' : failText(err, 'Gagal mengubah absen.')
       setNotes((n) => ({ ...n, [job.id]: text }))
       toast.error(`Absen ${job.name} belum diubah`)
       return
