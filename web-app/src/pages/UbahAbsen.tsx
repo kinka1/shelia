@@ -89,7 +89,7 @@ export default function UbahAbsen() {
   const load = useCallback(async (d: string, search: string) => {
     const n = ++latest.current
     try {
-      const r = await listAttendance(d, search)
+      const r = await listAttendance(d, d, search)
       if (n === latest.current) { setRows(r.rows); setTotal(r.total); setRowsFor(`${d}|${search}`); setError('') }
     } catch (e) {
       if (n === latest.current) { setRows([]); setTotal(0); setRowsFor(`${d}|${search}`); setError(failText(e, 'Gagal memuat absen.')) }

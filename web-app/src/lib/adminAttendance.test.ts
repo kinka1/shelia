@@ -30,12 +30,12 @@ describe('listAttendance', () => {
       id: 'u1', attendance_date: '2026-11-18 00:00:00', status: 'late', employee: { full_name: 'Budi' },
       check_in_record: { check_in_time: '2026-11-18T01:40:00.000000Z' }, check_out_record: null,
     }] } }))
-    const { rows, total } = await listAttendance('2026-11-18', 'budi')
+    const { rows, total } = await listAttendance('2026-11-18', '2026-11-18', 'budi')
     const s = sent(f)
     expect(s.url).toMatch(/\/api\/admin\/attendances$/)
     expect(s.method).toBe('POST')
     expect(s.body).toEqual({ start_date: '2026-11-18', end_date: '2026-11-18', per_page: 100, search: 'budi' })
-    expect(rows).toEqual([{ id: 'u1', date: '2026-11-18', name: 'Budi', checkIn: '2026-11-18 08:40', checkOut: null, status: 'late' }])
+    expect(rows).toEqual([{ id: 'u1', date: '2026-11-18', name: 'Budi', nik: '', hrOpen: false, checkIn: '2026-11-18 08:40', checkOut: null, status: 'late' }])
     expect(total).toBe(1)
   })
 
@@ -46,7 +46,7 @@ describe('listAttendance', () => {
       .mockResolvedValueOnce(reply({ data: { data: hundred, meta: { total: 101, last_page: 2 } } }))
       .mockResolvedValueOnce(reply({ data: { data: [row(100)], meta: { total: 101, last_page: 2 } } }))
     vi.stubGlobal('fetch', f)
-    const r = await listAttendance('2026-11-18', '')
+    const r = await listAttendance('2026-11-18', '2026-11-18', '')
     expect(r.rows).toHaveLength(101)
     expect(r.total).toBe(101)
     expect(JSON.parse((f.mock.calls[1] as [string, RequestInit])[1].body as string).page).toBe(2)
@@ -55,7 +55,7 @@ describe('listAttendance', () => {
   it('stops when the API repeats a page (page ignored) and still reports the real total', async () => {
     const f = vi.fn(async () => reply({ data: { data: hundred, meta: { total: 150 } } }))
     vi.stubGlobal('fetch', f)
-    const r = await listAttendance('2026-11-18', '')
+    const r = await listAttendance('2026-11-18', '2026-11-18', '')
     expect(r.rows).toHaveLength(100)
     expect(r.total).toBe(150)
     expect(f).toHaveBeenCalledTimes(2)
@@ -63,8 +63,21 @@ describe('listAttendance', () => {
 
   it('omits a blank search', async () => {
     const f = stub(reply({ data: { data: [] } }))
-    await listAttendance('2026-11-18', '  ')
+    await listAttendance('2026-11-18', '2026-11-18', '  ')
     expect(sent(f).body).not.toHaveProperty('search')
+  })
+})
+
+describe('listAttendance range and fields', () => {
+  it('posts the range and maps the NIK and the open HR review', async () => {
+    const f = vi.fn(async () => new Response(JSON.stringify({ data: { data: [
+      { id: 'a', attendance_date: '2026-12-14', status: 'late', employee: { full_name: 'A', nik: '123' }, needs_hr_review: 1, hr_review_status: 'pending' },
+      { id: 'b', attendance_date: '2026-12-14', status: 'late', employee: { full_name: 'B' }, needs_hr_review: true, hr_review_status: 'approved' },
+    ] } }), { status: 200 }))
+    vi.stubGlobal('fetch', f)
+    const r = await listAttendance('2026-12-08', '2026-12-14', '')
+    expect(JSON.parse(String((f.mock.calls[0] as unknown as [string, RequestInit])[1].body))).toMatchObject({ start_date: '2026-12-08', end_date: '2026-12-14' })
+    expect(r.rows.map((x) => [x.nik, x.hrOpen])).toEqual([['123', true], ['', false]])
   })
 })
 

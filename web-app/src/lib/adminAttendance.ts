@@ -7,6 +7,8 @@ export interface AdminRow {
   id: string
   date: string // YYYY-MM-DD
   name: string
+  nik: string
+  hrOpen: boolean // an HR review is open: the server refuses edits (ERR-HR-085)
   checkIn: string | null // 'YYYY-MM-DD HH:MM' WIB
   checkOut: string | null
   status: string
@@ -31,15 +33,17 @@ const toRow = (r: any): AdminRow => ({
   id: String(r.id),
   date: String(r.attendance_date ?? '').slice(0, 10),
   name: r.employee?.full_name ?? '–',
+  nik: String(r.employee?.nik ?? ''),
+  hrOpen: !!r.needs_hr_review && !['approved', 'rejected'].includes(String(r.hr_review_status ?? '').toLowerCase()),
   checkIn: toWib(r.check_in_record?.check_in_time),
   checkOut: toWib(r.check_out_record?.check_out_time),
   status: String(r.status ?? ''),
 })
 
-/** Every record of the day, page by page (the API gives at most 100 a page). `total` is what the API says exists,
+/** Every record from `from` to `to`, page by page (the API gives at most 100 a page). `total` is what the API says exists,
  *  so the page can say when not everything arrived. */
 // ponytail: at most 20 pages (2,000 records a day); stops early if the API repeats a page (page ignored).
-export async function listAttendance(date: string, search: string): Promise<{ rows: AdminRow[]; total: number }> {
+export async function listAttendance(from: string, to: string, search: string): Promise<{ rows: AdminRow[]; total: number }> {
   const q = search.trim()
   const rows: AdminRow[] = []
   const seen = new Set<string>()
@@ -47,7 +51,7 @@ export async function listAttendance(date: string, search: string): Promise<{ ro
   for (let page = 1; page <= 20; page++) {
     const b = await sheliaApi<{ data?: { data?: any[]; meta?: { total?: unknown; last_page?: unknown } } }>('/admin/attendances', {
       method: 'POST',
-      json: { start_date: date, end_date: date, per_page: PER_PAGE, ...(q && { search: q }), ...(page > 1 && { page }) },
+      json: { start_date: from, end_date: to, per_page: PER_PAGE, ...(q && { search: q }), ...(page > 1 && { page }) },
       action: 'Daftar absen (admin)',
     })
     const data = b.data?.data ?? [], meta = b.data?.meta
