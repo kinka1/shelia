@@ -20,8 +20,16 @@ describe('real MagangHub status', () => {
     localStorage.setItem('maganghub.token', 'mh-tok')
     const f = vi.fn(async () => new Response(JSON.stringify({ data: [{ date: '2026-11-17', created_at: '2026-11-17T16:40:02.1' }] })))
     vi.stubGlobal('fetch', f)
-    expect(await fetchMyToday('2026-11-17')).toEqual({ sentAt: '16:40' })
+    expect(await fetchMyToday('2026-11-17')).toEqual({ sentAt: '16:40', activity: '' })
     expect(String((f.mock.calls[0] as unknown[])[0])).toBe('/maganghub-api/v1/daily-logs?page=1')
+    vi.unstubAllGlobals()
+  })
+
+  it('fetchMyToday also returns the sent Aktivitas', async () => {
+    const { fetchMyToday } = await import('./dailyLog')
+    localStorage.setItem('maganghub.token', 'mh-tok')
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data: [{ date: '2026-11-17', created_at: '2026-11-17T16:40:02.1', activity_log: 'TEKS' }] }))))
+    expect(await fetchMyToday('2026-11-17')).toEqual({ sentAt: '16:40', activity: 'TEKS' })
     vi.unstubAllGlobals()
   })
 

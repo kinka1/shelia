@@ -18,7 +18,7 @@ export const todayWIB = (now = new Date()): string => new Date(now.getTime() + 7
 
 /** Log for this date already on MagangHub? Newest logs come first, so page 1 covers recent days. */
 /** null = nothing sent that day; a failed check is an error, never "not sent" (one log per day). */
-export async function fetchMyToday(date: string): Promise<{ sentAt: string } | { error: string } | null> {
+export async function fetchMyToday(date: string): Promise<{ sentAt: string; activity: string } | { error: string } | null> {
   const t = getMhToken()
   if (!t) return null
   try {
@@ -29,6 +29,6 @@ export async function fetchMyToday(date: string): Promise<{ sentAt: string } | {
     const row = (Array.isArray(b?.data) ? b.data : []).find((r: any) => String(r?.date ?? '').slice(0, 10) === date)
     if (!row) return null
     const at = typeof row.created_at === 'string' ? row.created_at.slice(11, 16) : typeof row.clock_in === 'string' ? row.clock_in : ''
-    return { sentAt: at || '-' }
+    return { sentAt: at || '-', activity: typeof row.activity_log === 'string' ? row.activity_log : '' }
   } catch { return { error: 'MagangHub tidak bisa dihubungi' } }
 }

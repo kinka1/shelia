@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Toaster, toast } from 'sonner'
 import { MagangHubCard } from './MagangHubCard'
 import { stubExt } from '@/test/ext'
-import { LB_URL } from '@/lib/logbook'
+import { LB_URL, lbDate } from '@/lib/logbook'
 
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status })
 const L = 'x'.repeat(100)
@@ -427,5 +427,95 @@ describe('MagangHubCard logbook', () => {
     const onLogbook = vi.fn()
     render(<MagangHubCard onLogbook={onLogbook} />)
     await waitFor(() => expect(onLogbook).toHaveBeenLastCalledWith({ connected: true, sent: false, error: false }))
+  })
+})
+
+describe('MagangHubCard logbook send', () => {
+  const saves = () => lbCalls().filter((r) => r.action === 'saveDailyActivity')
+  const lbOpen = (r: any) => (r.action === 'getData' ? lbRows([]) : { status: 'success' })
+  beforeEach(() => localStorage.setItem('logbook.auth', JSON.stringify(AUTH)))
+  const kirimBoth = async () => {
+    await screen.findByText('Juga dikirim ke Logbook · Ayu')
+    fill()
+    fireEvent.click(await screen.findByRole('button', { name: 'Kirim log' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Kirim ke MagangHub dan Logbook' }))
+  }
+
+  it('one click sends both: the dialog says so, the logbook gets the Aktivitas', async () => {
+    localStorage.setItem('generate.settings', JSON.stringify({ repos: [{ url: 'https://gitlab.com/o/r', token: 'T' }] }))
+    const s = setup({ lb: lbOpen })
+    render(<><MagangHubCard /><Toaster /></>)
+    await screen.findByText('Juga dikirim ke Logbook · Ayu')
+    fill()
+    fireEvent.click(await screen.findByRole('button', { name: 'Kirim log' }))
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Aktivitas, 08:00 sampai 17:00')
+    fireEvent.click(screen.getByRole('button', { name: 'Kirim ke MagangHub dan Logbook' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(sends(s)).toHaveLength(1)
+    expect(saves()).toHaveLength(1)
+    expect(saves()[0].data).toMatchObject({ activities: L, evidence: 'https://gitlab.com/o/r' })
+    expect(await screen.findByText('Log terkirim ke MagangHub dan Logbook')).toBeInTheDocument()
+  })
+
+  it('a row that appeared meanwhile is not saved again; MagangHub still goes', async () => {
+    let has = false
+    const s = setup({ lb: (r) => (r.action === 'getData' ? lbRows(has ? [{ No: '1', Date: lbDate(TODAY) }] : []) : { status: 'success' }) })
+    render(<MagangHubCard />)
+    await screen.findByText('Juga dikirim ke Logbook · Ayu')
+    fill()
+    fireEvent.click(await screen.findByRole('button', { name: 'Kirim log' }))
+    has = true
+    fireEvent.click(await screen.findByRole('button', { name: 'Kirim ke MagangHub dan Logbook' }))
+    await waitFor(() => expect(sends(s)).toHaveLength(1))
+    expect(saves()).toEqual([])
+  })
+
+  it('MagangHub ok, logbook fails: retry the logbook alone from the Terkirim view', async () => {
+    const rows: unknown[] = []
+    let saveOk = false
+    const s = setup({
+      rows,
+      answer: (m) => { if (m.type !== 'send') return { ok: true, token: 'x' }; rows.push({ date: TODAY, created_at: `${TODAY}T16:42:00`, activity_log: 'TEKS' }); return { ok: true, status: 201 } },
+      lb: (r) => (r.action === 'getData' ? lbRows([]) : saveOk ? { status: 'success' } : { status: 'error', message: 'Gagal' }),
+    })
+    render(<MagangHubCard />)
+    await kirimBoth()
+    expect(await screen.findByText('Terkirim 16:42')).toBeInTheDocument()
+    expect(screen.getByText('Logbook belum diisi')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Gagal')
+    saveOk = true
+    fireEvent.click(screen.getByRole('button', { name: 'Kirim ke Logbook' }))
+    expect(await screen.findByText('Logbook terisi')).toBeInTheDocument()
+    expect(saves()).toHaveLength(2)
+    expect(saves()[1].data.activities).toBe('TEKS')
+    expect(sends(s)).toHaveLength(1)
+  })
+
+  it('MagangHub fails, logbook ok: the next click only sends MagangHub', async () => {
+    setup({ answer: (m) => (m.type === 'send' ? { error: 'http', status: 422, message: 'x' } : { ok: true, token: 'x' }), lb: lbOpen })
+    render(<MagangHubCard />)
+    await kirimBoth()
+    expect(await screen.findByRole('alert')).toHaveTextContent('MagangHub menolak (HTTP 422): x')
+    expect(screen.getByText('Logbook: sudah terisi')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Kirim ke MagangHub' })).toBeInTheDocument()
+  })
+
+  it('MagangHub sent before the page opened: Kirim ke Logbook alone, no dialog', async () => {
+    setup({ rows: [{ date: TODAY, created_at: `${TODAY}T08:01:00`, activity_log: 'TEKS' }], lb: lbOpen })
+    render(<MagangHubCard />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Kirim ke Logbook' }))
+    expect(await screen.findByText('Logbook terisi')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(saves()[0].data.activities).toBe('TEKS')
+  })
+
+  it('not connected: the dialog and the send stay exactly as before', async () => {
+    localStorage.removeItem('logbook.auth')
+    const s = setup()
+    render(<MagangHubCard />)
+    await screen.findByLabelText('Tanggal')
+    fill(); await kirim()
+    await waitFor(() => expect(sends(s)).toHaveLength(1))
+    expect(lbCalls()).toEqual([])
   })
 })

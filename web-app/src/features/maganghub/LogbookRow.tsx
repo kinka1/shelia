@@ -12,6 +12,14 @@ const SMALL = 'h-6 rounded-md px-2 text-xs font-semibold'
 /** The logbook line in the MagangHub card: connect, status, Keluar; with sendText, a send of its own. */
 export function LogbookRow({ lb, sendText }: { lb: Logbook; sendText?: string }) {
   const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  async function kirim() {
+    if (busy || !sendText?.trim()) return
+    setBusy(true)
+    const r = await lb.send(sendText)
+    setBusy(false)
+    if ('ok' in r) toast.success('Logbook terisi')
+  }
   const keluar = (
     <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" aria-label="Keluar dari Logbook"
       onClick={() => { lb.disconnect(); toast('Keluar dari Logbook di halaman ini') }}>Keluar</Button>
@@ -32,6 +40,14 @@ export function LogbookRow({ lb, sendText }: { lb: Logbook; sendText?: string })
     <span className="flex-1" />
     <Button type="button" variant="outline" size="sm" className={SMALL} onClick={lb.recheck}>Cek lagi</Button>
     {keluar}
+  </>)
+  else if (sendText !== undefined) body = (<>
+    <span>Logbook belum diisi</span>
+    <span className="flex-1" />
+    <Button type="button" size="sm" className={SMALL} disabled={busy || !sendText.trim()} onClick={() => void kirim()}>
+      {busy ? 'Mengirim…' : 'Kirim ke Logbook'}
+    </Button>
+    {lb.error && <p role="alert" className="w-full text-xs text-destructive-ink">{lb.error}</p>}
   </>)
   else body = (<>
     <span className="text-muted-foreground">Juga dikirim ke Logbook · {lb.auth?.user.nama || lb.auth?.email}</span>

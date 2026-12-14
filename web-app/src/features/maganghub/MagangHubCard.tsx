@@ -59,6 +59,7 @@ export function MagangHubCard({ onSentAt, onConnected, onLogbook }: {
   const [draft] = useState(() => readDraft(date))
   const [v, setV] = useState<Record<Key, string>>(draft?.v ?? { activity_log: '', lesson_learned: '', obstacles: '' })
   const [sentAt, setSentAt] = useState<string | null>(null)
+  const [sentActivity, setSentActivity] = useState('') // today's Aktivitas on MagangHub, for Kirim ke Logbook
   const [point, setPoint] = useState(draft?.point ?? OFFICE)
   // What is shown on the map and sent: 1-5 m off the chosen point, re-rolled whenever the point changes.
   const at = useMemo(() => jitter(point), [point.lat, point.lng])
@@ -73,6 +74,8 @@ export function MagangHubCard({ onSentAt, onConnected, onLogbook }: {
   const [refreshing, setRefreshing] = useState(false)
   const [generating, setGenerating] = useState(false) // fields read-only so a Generate can't overwrite typing
   const [sendErr, setSendErr] = useState('')
+  const [lbNote, setLbNote] = useState('') // the logbook's result when MagangHub failed
+  const lbWill = lb.status === 'open' // this send also adds today's logbook row
 
   // One log per day: sending stays locked until MagangHub confirms today has none.
   const [today, setToday] = useState<'checking' | 'ok' | 'error'>('checking')
@@ -84,6 +87,7 @@ export function MagangHubCard({ onSentAt, onConnected, onLogbook }: {
     if (r && 'error' in r) { setToday('error'); return r }
     setToday('ok')
     setSentAt(r?.sentAt ?? null)
+    setSentActivity(r?.activity ?? '')
     if (d === todayWIB()) onSentAt?.(r?.sentAt ?? null)
     return r
   }
@@ -105,21 +109,33 @@ export function MagangHubCard({ onSentAt, onConnected, onLogbook }: {
   // Kirim log only opens the confirmation; the extension sends from MagangHub's own page.
   function submit(e: React.FormEvent) {
     e.preventDefault()
-    if (!left && canSend && today === 'ok' && !sentAt) { setSendErr(''); setConfirming(true) }
+    if (!left && canSend && today === 'ok' && !sentAt) { setSendErr(''); setLbNote(''); setConfirming(true) }
   }
 
   // With the extension: one click, sent from a MagangHub tab it manages.
   async function sendViaExtension() {
     if (sending) return
-    setSending(true); setSendErr('')
+    setSending(true); setSendErr(''); setLbNote('')
     // Checked again right before sending: a log sent from another tab or device meanwhile stops it.
     const now = await check()
     if (now && 'sentAt' in now) { setSending(false); setConfirming(false); toast.info('Log hari ini sudah terkirim, tidak dikirim lagi.'); return }
     if (now && 'error' in now) { setSending(false); setSendErr('Belum bisa memastikan log hari ini, jadi tidak dikirim. Coba lagi.'); return }
+    // Both start together, so the logbook never delays MagangHub; a logbook call ends within 20 s.
+    // ponytail: if MagangHub fails after the logbook saved and Aktivitas is edited, the logbook keeps the first text.
+    const lbRun = lbWill ? lb.send(v.activity_log) : Promise.resolve(null)
     const r = await extSend(sendBody({ date, ...v, latitude: at.lat, longitude: at.lng }))
+    const l = await lbRun
     setSending(false)
-    if ('ok' in r && r.ok) { try { localStorage.removeItem(DRAFT) } catch { /* storage blocked */ }; setConfirming(false); toast.success('Log harian terkirim ke MagangHub'); void check(); return }
+    if ('ok' in r && r.ok) {
+      try { localStorage.removeItem(DRAFT) } catch { /* storage blocked */ }
+      setConfirming(false)
+      if (!l) toast.success('Log harian terkirim ke MagangHub')
+      else if ('ok' in l) toast.success('Log terkirim ke MagangHub dan Logbook')
+      else toast.warning(`Log terkirim ke MagangHub. Logbook gagal: ${l.error}`) // retry from the Terkirim view
+      void check(); return
+    }
     setSendErr(extError(r))
+    if (l) setLbNote('ok' in l ? 'Logbook: sudah terisi' : `Logbook: gagal, ${l.error}`)
   }
 
   return (
@@ -138,10 +154,14 @@ export function MagangHubCard({ onSentAt, onConnected, onLogbook }: {
       {/* While Perbarui token runs the card is greyed and can't be clicked (unlocks on success or failure). */}
       <div inert={refreshing} aria-busy={refreshing || undefined} className={refreshing ? 'pointer-events-none select-none opacity-50 transition-opacity' : 'transition-opacity'}>
       {sentAt ? (
+        <>
         <div className="mt-1 flex items-center gap-2 text-[13px]">
           <CheckCircle2 className="size-4 shrink-0 text-success-ink" aria-hidden />
           <span>Terkirim {sentAt}</span>
         </div>
+        {/* Only for a connected logbook: people without one see the same sent view as before. */}
+        {lb.status !== 'none' && <div className="mt-3"><LogbookRow lb={lb} sendText={sentActivity} /></div>}
+        </>
       ) : ext.version === undefined ? (
         <p className="mt-3 text-[13px] text-muted-foreground">Memeriksa ekstensi…</p>
       ) : !canSend ? (
@@ -202,6 +222,7 @@ export function MagangHubCard({ onSentAt, onConnected, onLogbook }: {
             <dt className="text-muted-foreground">Tanggal</dt><dd>{fmtDate(date)}</dd>
             <dt className="text-muted-foreground">Kehadiran</dt><dd>Hadir</dd>
             <dt className="text-muted-foreground">Titik</dt><dd className="break-all tabular-nums">{at.lat}, {at.lng}</dd>
+            {lbWill && <><dt className="text-muted-foreground">Logbook</dt><dd>Aktivitas, 08:00 sampai 17:00</dd></>}
           </dl>
           <div className="max-h-[40vh] space-y-3 overflow-y-auto rounded-md border p-3">
             {FIELDS.map(([k, name]) => (
@@ -212,9 +233,10 @@ export function MagangHubCard({ onSentAt, onConnected, onLogbook }: {
             ))}
           </div>
           {sendErr && <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-[13px] text-destructive-ink">{sendErr}</p>}
+          {lbNote && <p className="text-[13px] text-muted-foreground">{lbNote}</p>}
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setConfirming(false)}>Batal</Button>
-            <Button disabled={sending} onClick={() => void sendViaExtension()}>{sending ? 'Mengirim…' : 'Kirim ke MagangHub'}</Button>
+            <Button disabled={sending} onClick={() => void sendViaExtension()}>{sending ? 'Mengirim…' : lbWill ? 'Kirim ke MagangHub dan Logbook' : 'Kirim ke MagangHub'}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
