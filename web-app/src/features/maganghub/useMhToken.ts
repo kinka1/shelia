@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { extAvailable, extToken } from '@/lib/extension'
-import { MH_KEY, MH_REJECTED, setMhToken, signOutMh, mhSignedOut, fetchDailyLogs, getMhToken, tokenExpiry, type MhStatus } from '@/lib/maganghub'
+import { MH_KEY, MH_REJECTED, onSignedOut, setMhToken, signOutMh, mhSignedOut, fetchDailyLogs, getMhToken, tokenExpiry, type MhStatus } from '@/lib/maganghub'
 
 export function useMhToken() {
   const [token, setToken] = useState<string | null>(getMhToken)
@@ -27,6 +27,7 @@ export function useMhToken() {
 
   // Keluar: forget the token here, and don't fetch it straight back from MagangHub's session.
   const disconnect = useCallback(() => { tried.current = true; signOutMh(); setToken(null) }, [])
+  useEffect(() => onSignedOut('maganghub', () => { tried.current = true; setToken(null) }), [])
   const refresh = useCallback(() => setToken(getMhToken()), [])
   const expiry = token ? tokenExpiry(token) : null
   // Re-check when the token's time is up, and on coming back to the tab (timers sleep with the laptop),

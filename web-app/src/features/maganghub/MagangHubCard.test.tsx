@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Toaster, toast } from 'sonner'
 import { MagangHubCard } from './MagangHubCard'
+import { signOutMh } from '@/lib/maganghub'
+import { clearLbAuth } from '@/lib/logbook'
 import { stubExt } from '@/test/ext'
 import { LB_URL, lbDate } from '@/lib/logbook'
 
@@ -128,10 +130,11 @@ describe('MagangHubCard sending', () => {
 })
 
 describe('MagangHubCard gates', () => {
-  it('Keluar forgets the MagangHub token and does not fetch it back silently', async () => {
+  it('Keluar (account menu) forgets the MagangHub token and does not fetch it back silently', async () => {
     const s = setup({ answer: () => ({ ok: true, token: 'again' }) })
     render(<MagangHubCard />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Keluar' }))
+    await screen.findByLabelText('Tanggal')
+    act(() => signOutMh())
     expect(await screen.findByRole('button', { name: 'Hubungkan MagangHub' })).toBeInTheDocument()
     expect(localStorage.getItem('maganghub.token')).toBeNull()
     await new Promise((r) => setTimeout(r, 50))
@@ -142,7 +145,8 @@ describe('MagangHubCard gates', () => {
   it('Keluar survives a reload: no quiet re-fetch until Hubungkan is clicked', async () => {
     const s = setup({ answer: () => ({ ok: true, token: 'again' }) })
     const first = render(<MagangHubCard />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Keluar' }))
+    await screen.findByLabelText('Tanggal')
+    act(() => signOutMh())
     first.unmount()
     render(<MagangHubCard />) // the page reloaded
     const btn = await screen.findByRole('button', { name: 'Hubungkan MagangHub' })
@@ -357,18 +361,18 @@ describe('MagangHubCard Kosongkan', () => {
   })
 })
 
-describe('MagangHubCard Keluar', () => {
+describe('MagangHubCard Keluar (account menu)', () => {
   it('empties the form and leaves no draft behind, but keeps the Generate settings', async () => {
     localStorage.setItem('generate.settings', JSON.stringify({ repos: [{ url: 'https://gitlab.com/o/r', token: 'T' }], deepseekKey: 'K' }))
     localStorage.setItem('maganghub.draft', JSON.stringify({ date: TODAY, v: { activity_log: 'rahasia', lesson_learned: 'b', obstacles: 'c' }, point: { lat: -6.2, lng: 106.8 } }))
     setup()
     render(<MagangHubCard />)
     await screen.findByLabelText('Tanggal')
-    fireEvent.click(screen.getAllByRole('button', { name: 'Keluar' })[0])
-    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Aktivitas' })).toBeNull())
+    expect(screen.getByRole('textbox', { name: 'Aktivitas' })).toHaveValue('rahasia')
+    act(() => signOutMh())
+    await waitFor(() => expect(screen.queryByDisplayValue('rahasia')).toBeNull())
     await waitFor(() => expect(localStorage.getItem('maganghub.draft')).toBeNull())
     expect(JSON.parse(localStorage.getItem('generate.settings')!).deepseekKey).toBe('K')
-    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([u, i]) => u === '/remind-api/me' && (i as RequestInit)?.body === JSON.stringify({ maganghub: false }))).toBe(true))
   })
 })
 
@@ -417,20 +421,22 @@ describe('MagangHubCard logbook', () => {
     expect(await screen.findByText('Logbook terisi')).toBeInTheDocument()
   })
 
-  it('a changed PIN shows the message and Keluar', async () => {
+  it('a changed PIN shows the message and Hubungkan ulang', async () => {
     localStorage.setItem('logbook.auth', JSON.stringify(AUTH))
     setup({ lb: () => ({ status: 'error', message: 'PIN salah' }) })
     render(<MagangHubCard />)
     expect(await screen.findByText(/Belum bisa memastikan logbook hari ini/)).toHaveTextContent('PIN salah')
     expect(screen.getByRole('button', { name: 'Cek lagi' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Keluar dari Logbook' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Hubungkan ulang' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Keluar/ })).toBeNull()
   })
 
-  it('Keluar dari Logbook forgets only the logbook', async () => {
+  it('Keluar dari Logbook (account menu) forgets only the logbook', async () => {
     localStorage.setItem('logbook.auth', JSON.stringify(AUTH))
     setup({ lb: () => lbRows([]) })
     render(<MagangHubCard />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Keluar dari Logbook' }))
+    await screen.findByText(/Logbook/)
+    act(() => clearLbAuth())
     expect(await screen.findByRole('button', { name: 'Hubungkan' })).toBeInTheDocument()
     expect(localStorage.getItem('logbook.auth')).toBeNull()
     expect(localStorage.getItem('maganghub.token')).toBe('mh-tok')

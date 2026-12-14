@@ -9,7 +9,7 @@ import type { Logbook } from './useLogbook'
 
 const SMALL = 'h-6 rounded-md px-2 text-xs font-semibold'
 
-/** The logbook line in the MagangHub card: connect, status, Keluar; with sendText, a send of its own. */
+/** The logbook line in the MagangHub card: connect and status (Keluar is in the account menu); with sendText, a send of its own. */
 export function LogbookRow({ lb, sendText }: { lb: Logbook; sendText?: string }) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -22,10 +22,6 @@ export function LogbookRow({ lb, sendText }: { lb: Logbook; sendText?: string })
   }
   const ulang = (
     <Button type="button" variant="outline" size="sm" className={SMALL} onClick={() => setOpen(true)}>Hubungkan ulang</Button>
-  )
-  const keluar = (
-    <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" aria-label="Keluar dari Logbook"
-      onClick={() => { lb.disconnect(); toast('Keluar dari Logbook di halaman ini') }}>Keluar</Button>
   )
   let body
   if (lb.status === 'none') body = (<>
@@ -43,7 +39,7 @@ export function LogbookRow({ lb, sendText }: { lb: Logbook; sendText?: string })
     <span className="flex-1" />
     <Button type="button" variant="outline" size="sm" className={SMALL} onClick={lb.recheck}>Cek lagi</Button>
     {ulang}
-    {keluar}
+    
   </>)
   else if (sendText !== undefined) body = (<>
     <span>Logbook belum diisi</span>
@@ -59,7 +55,7 @@ export function LogbookRow({ lb, sendText }: { lb: Logbook; sendText?: string })
   else body = (<>
     <span className="text-muted-foreground">Juga dikirim ke Logbook · {lb.auth?.user.nama || lb.auth?.email}</span>
     <span className="flex-1" />
-    {keluar}
+    
   </>)
 
   return (

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { onSignedOut } from '@/lib/maganghub'
 import { clearLbAuth, getLbAuth, lbEvidence, lbLogin, lbSend, lbToday, setLbAuth, type LbAuth } from '@/lib/logbook'
 
 export type LbStatus = 'none' | 'checking' | 'open' | 'sent' | 'error'
@@ -39,6 +40,7 @@ export function useLogbook(date: string): Logbook {
     return ''
   }, [])
   const disconnect = useCallback(() => { clearLbAuth(); setAuth(null) }, [])
+  useEffect(() => onSignedOut('logbook', () => setAuth(null)), [])
   const recheck = useCallback(() => { void check(auth) }, [auth, check])
   const send = useCallback(async (activities: string) => {
     if (!auth) return { error: 'Logbook belum terhubung.' }

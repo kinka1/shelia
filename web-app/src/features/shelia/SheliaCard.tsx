@@ -15,7 +15,6 @@ import { extRemind, remindSchedule } from '@/lib/extension'
 import { CameraCapture } from './CameraCapture'
 import { SessionNotes } from './Sessions'
 import type { useToday } from './useToday'
-import { useSession } from '@/features/session/SessionProvider'
 import { StatusPill } from './Sessions'
 
 const STEPS = ['1 · Shift dipilih', '2 · Foto wajah', '3 · Kirim']
@@ -35,7 +34,6 @@ function Note({ tone, children }: { tone: 'warning' | 'destructive' | 'info'; ch
 }
 
 export function SheliaCard({ today, shifts, loading, reload, error }: ReturnType<typeof useToday>) {
-  const { logout } = useSession()
   const refreshing = loading && !!today
   const [shiftId, setShiftId] = useState('')
   const [reason, setReason] = useState('')
@@ -146,7 +144,6 @@ export function SheliaCard({ today, shifts, loading, reload, error }: ReturnType
         <Button variant="outline" size="sm" className="h-6 rounded-md px-2 text-xs font-semibold" disabled={loading} onClick={() => void reload()}>
           {loading ? 'Memuat…' : 'Muat ulang status'}
         </Button>
-        <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => void logout()}>Keluar</Button>
       </div>
       {/* While Muat ulang status runs the card is greyed and can't be clicked (unlocks on success or failure). */}
       <div inert={refreshing} aria-busy={refreshing || undefined} className={refreshing ? 'pointer-events-none select-none opacity-50 transition-opacity' : 'transition-opacity'}>

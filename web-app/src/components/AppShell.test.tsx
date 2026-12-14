@@ -90,7 +90,7 @@ describe('AppShell', () => {
     expect(screen.getByLabelText('NIK')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'MagangHub' })).toBeInTheDocument()
     expect(screen.getByText('Belum login')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Menu akun' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Menu akun' })).toBeInTheDocument() // always there, also without Shelia
     expect(f.mock.calls.some(([u]) => String(u).startsWith('/api/'))).toBe(false)
   })
 
@@ -107,7 +107,7 @@ describe('AppShell', () => {
     const links = screen.getAllByRole('link').filter((l) => /riwayat/i.test(l.getAttribute('href') ?? ''))
     expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([['Riwayat', '/riwayat']])
   })
-  it('Shelia card shows Terhubung and Keluar; the profile menu has no Keluar', async () => {
+  it('Keluar dari Shelia is in the account menu, not in the Shelia card', async () => {
     saveSession('t', { full_name: 'Budi', nik: '123', branch_name: 'Surabaya' })
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data: { next_action: 'none', sessions: [] } }))))
     render(<MemoryRouter initialEntries={['/']}><SessionProvider><App /></SessionProvider></MemoryRouter>)
@@ -116,20 +116,20 @@ describe('AppShell', () => {
     expect(within(shelia).getByRole('button', { name: 'Muat ulang status' })).toHaveTextContent('Muat ulang status')
     fireEvent.pointerDown(screen.getByRole('button', { name: 'Menu akun' }), { button: 0, ctrlKey: false })
     expect(await screen.findByText('Budi')).toBeInTheDocument()
-    expect(screen.queryByRole('menuitem', { name: 'Keluar' })).toBeNull()
-    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
-    fireEvent.click(within(shelia).getByRole('button', { name: 'Keluar' }))
+    expect(within(shelia).queryByRole('button', { name: /Keluar/ })).toBeNull()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Keluar dari Shelia' }))
     expect(await screen.findByLabelText('NIK')).toBeInTheDocument()
   })
 
-  it('the top status follows MagangHub Keluar and Hubungkan', async () => {
+  it('the top status follows Keluar dari MagangHub (account menu) and Hubungkan', async () => {
     localStorage.clear()
     localStorage.setItem('maganghub.token', 'mh-tok')
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data: [], total: 0 }))))
     stubExt((m) => (m.type === 'hello' ? { ok: true, version: '1.1.0' } : { ok: true, token: 'again' }))
     render(<MemoryRouter initialEntries={['/']}><SessionProvider><App /></SessionProvider></MemoryRouter>)
     expect(await screen.findByText('Belum diisi')).toBeInTheDocument()
-    fireEvent.click(await screen.findByRole('button', { name: 'Keluar' }))
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Menu akun' }), { button: 0, ctrlKey: false })
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Keluar dari MagangHub' }))
     expect(await screen.findByText('Belum terhubung', { selector: 'p' })).toBeInTheDocument()
     fireEvent.click(await screen.findByRole('button', { name: 'Hubungkan MagangHub' }))
     expect(await screen.findByText('Belum diisi')).toBeInTheDocument()
@@ -213,7 +213,7 @@ describe('AppShell: Telegram reminder', () => {
     ui()
     const menu = await openMenu()
     expect(within(menu).getByText('Pengingat Telegram')).toBeInTheDocument()
-    expect(within(menu).getByText('Shelia ✅ · MagangHub –')).toBeInTheDocument()
+    expect(within(menu).getByText('Pengingat Telegram').nextElementSibling).toHaveTextContent(/^Shelia$/) // follows Shelia, not the log
     expect(within(menu).queryByRole('menuitemcheckbox', { name: 'Libur hari ini' })).toBeNull()
   })
 

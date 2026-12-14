@@ -1,3 +1,4 @@
+import { SIGNED_OUT } from './maganghub'
 // The company logbook (a Google Apps Script web app). Called straight from the browser: it allows any origin,
 // and each call carries the email and PIN (the logbook has no token). Never throws.
 import { loggedFetch } from './apiLog'
@@ -19,7 +20,10 @@ export function getLbAuth(): LbAuth | null {
   } catch { return null }
 }
 export const setLbAuth = (a: LbAuth): void => { try { localStorage.setItem(KEY, JSON.stringify(a)) } catch { /* storage blocked */ } }
-export const clearLbAuth = (): void => { try { localStorage.removeItem(KEY) } catch { /* storage blocked */ } }
+export const clearLbAuth = (): void => {
+  try { localStorage.removeItem(KEY) } catch { /* storage blocked */ }
+  window.dispatchEvent(new CustomEvent(SIGNED_OUT, { detail: 'logbook' }))
+}
 
 const LABEL: Record<string, string> = { login: 'Masuk Logbook', getData: 'Cek logbook hari ini', saveDailyActivity: 'Kirim logbook' }
 

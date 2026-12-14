@@ -6,14 +6,10 @@ import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { Toaster } from '@/components/ui/sonner'
 import ThemeToggle from '@/components/ThemeToggle'
-import {
-  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+import { AccountMenu } from '@/components/AccountMenu'
 import { useSession } from '@/features/session/SessionProvider'
 import { TelegramFooter } from '@/features/remind/TelegramFooter'
 import { useRemindMe } from '@/features/remind/useRemindMe'
-import { todayWIB } from '@/lib/dailyLog'
-import { remindHoliday } from '@/lib/remindApi'
 import { canTransition } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 
@@ -42,10 +38,6 @@ const today = () =>
     month: 'short',
     year: 'numeric',
   }).format(new Date())
-
-// "Ayu Pratiwi Sari" -> "AP"
-const initials = (name: string) =>
-  name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase()
 
 function Rail({ onNavigate, invite, admin }: { onNavigate?: () => void; invite?: string | null; admin: boolean }) {
   const navigate = useNavigate()
@@ -99,11 +91,9 @@ function Rail({ onNavigate, invite, admin }: { onNavigate?: () => void; invite?:
 export default function AppShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false)
   const { pathname } = useLocation()
-  const { token, employee, superadmin } = useSession()
+  const { superadmin } = useSession()
   const remind = useRemindMe()
   const me = remind.me
-  const name = employee?.full_name || me?.name || 'Karyawan'
-  const mark = (on: boolean) => (on ? '✅' : '–')
   const section = SECTIONS.find((s) => s.items.some((i) => i.to === pathname))
   const item = section?.items.find((i) => i.to === pathname)
 
@@ -132,37 +122,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <span className="flex-1" />
           <span className="rounded-md bg-muted px-2 py-1 text-xs font-semibold text-muted-foreground">{today()}</span>
           <ThemeToggle />
-          {(token || me) && <DropdownMenu onOpenChange={(o) => { if (o) void remind.reload() }}>
-            <DropdownMenuTrigger
-              aria-label="Menu akun"
-              className="grid size-8 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary-ink"
-            >
-              {initials(name)}
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuLabel className="font-normal">
-                <div className="text-sm font-semibold">{name}</div>
-                <div className="text-xs text-muted-foreground">
-                  {[employee?.nik, employee?.branch_name].filter(Boolean).join(' · ')}
-                </div>
-              </DropdownMenuLabel>
-              {me && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuLabel className="font-normal">
-                    <div className="text-xs font-semibold text-muted-foreground">Pengingat Telegram</div>
-                    <div className="text-sm">{`Shelia ${mark(me.shelia)} · MagangHub ${mark(me.maganghub)}`}</div>
-                  </DropdownMenuLabel>
-                  {me.admin && (
-                    <DropdownMenuCheckboxItem checked={me.holiday}
-                      onCheckedChange={async (on) => { await remindHoliday(todayWIB(), on); await remind.reload() }}>
-                      Libur hari ini
-                    </DropdownMenuCheckboxItem>
-                  )}
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>}
+          <AccountMenu remind={remind} />
         </header>
         <main className="flex flex-col gap-4 p-5">{children}</main>
       </div>

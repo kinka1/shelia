@@ -15,6 +15,14 @@ export const setMhToken = (t: string): void => { try { localStorage.setItem(MH_K
 // and the Logbook evidence link comes from them). The marker stays, so a reload doesn't silently fetch the token again.
 export const signOutMh = (): void => {
   try { for (const k of [MH_KEY, 'maganghub.draft']) localStorage.removeItem(k); localStorage.setItem(OUT_KEY, '1') } catch { /* storage blocked */ }
+  window.dispatchEvent(new CustomEvent(SIGNED_OUT, { detail: 'maganghub' }))
+}
+/** Keluar from the account menu: open cards and hooks hear which system signed out and reset. */
+export const SIGNED_OUT = 'phoenix:signed-out'
+export const onSignedOut = (system: 'maganghub' | 'logbook', cb: () => void): (() => void) => {
+  const h = (e: Event) => { if ((e as CustomEvent).detail === system) cb() }
+  window.addEventListener(SIGNED_OUT, h)
+  return () => window.removeEventListener(SIGNED_OUT, h)
 }
 
 // Any 401/403 from MagangHub means the saved token no longer works, whichever request saw it:

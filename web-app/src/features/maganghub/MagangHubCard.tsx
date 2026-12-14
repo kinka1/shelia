@@ -16,7 +16,7 @@ import { GenerateLog } from './GenerateLog'
 import { useMhToken } from './useMhToken'
 import { useLogbook } from './useLogbook'
 import { LogbookRow } from './LogbookRow'
-import { remindPlatforms } from '@/lib/remindApi'
+import { onSignedOut } from '@/lib/maganghub'
 
 const FIELDS = [
   ['activity_log', 'Aktivitas'],
@@ -97,6 +97,8 @@ export function MagangHubCard({ onSentAt, onConnected, onLogbook }: {
 
   const left = remainingFields(v)
   const BLANK_V = { activity_log: '', lesson_learned: '', obstacles: '' }
+  // Keluar dari MagangHub (account menu) empties the form, like the old card button did.
+  useEffect(() => onSignedOut('maganghub', () => { setV(BLANK_V); setPoint(OFFICE) }), []) // eslint-disable-line react-hooks/exhaustive-deps
   const empty = !v.activity_log && !v.lesson_learned && !v.obstacles && point.lat === OFFICE.lat && point.lng === OFFICE.lng
   // No confirm dialog: Batalkan in the toast undoes it.
   function clearForm() {
@@ -154,9 +156,6 @@ export function MagangHubCard({ onSentAt, onConnected, onLogbook }: {
         <span className="flex-1" />
         <StatusPill status={connKey} label={connLabel} />
         {canSend && <MhConnect installed onRefresh={mh.refresh} onBusy={setRefreshing} />}
-        {mh.status !== 'none' && (
-          <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => { mh.disconnect(); void remindPlatforms({ maganghub: false }); setV(BLANK_V); setPoint(OFFICE); toast('Keluar dari MagangHub di halaman ini') }}>Keluar</Button>
-        )}
       </div>
       {/* While Perbarui token runs the card is greyed and can't be clicked (unlocks on success or failure). */}
       <div inert={refreshing} aria-busy={refreshing || undefined} className={refreshing ? 'pointer-events-none select-none opacity-50 transition-opacity' : 'transition-opacity'}>
