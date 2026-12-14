@@ -11,6 +11,9 @@ import { useRemindReport } from '@/features/remind/useRemindReport'
 import { usePublishDayOpen, usePublishReminder } from '@/features/today/dayContext'
 import { dayModel, nextReminder, panelOf, reminderLine, sheliaDone, type Day, type DutyKey, type Panel } from '@/features/today/dayModel'
 import { DonePanel, RestPanel, WaitPanel } from '@/features/today/StatePanels'
+import { useSetupOptional } from '@/features/setup/SetupProvider'
+import { Link } from 'react-router-dom'
+import { buttonVariants } from '@/components/ui/button'
 import { PanelHost, focusPanel } from '@/features/today/PanelHost'
 import { Timeline } from '@/features/today/Timeline'
 import { useNow } from '@/features/today/useNow'
@@ -169,6 +172,18 @@ function AbsenDay({ date }: { date: string }) {
     return () => window.removeEventListener('phoenix:do', h)
   }, [])
 
+  // First run only: a panel whose duty needs an unfinished required step points to Siapkan instead.
+  const setupCtx = useSetupOptional()
+  const open = (k: string) => setupCtx?.setup.steps.find((s) => s.key === k)?.state === 'open'
+  const setupCard = setupCtx && !setupCtx.stored.done ? (
+    <div className="flex flex-col gap-3">
+      <h2 className="text-base font-semibold">Siapkan Phoenix dulu</h2>
+      <p className="text-sm text-muted-foreground">{3 - setupCtx.setup.requiredLeft} dari 3 wajib selesai.</p>
+      <Link to="/siapkan" className={buttonVariants({ className: 'self-start' })}>Lanjutkan</Link>
+    </div>
+  ) : null
+  const needsSetup = { shelia: !!setupCard && open('shelia'), log: !!setupCard && (open('ext') || open('mh')) }
+
   // One polite sentence per change, for screen readers: the duty that changed and the progress. Nothing on load.
   const lastDuties = useRef<Record<string, string> | null>(null)
   const [said, setSaid] = useState('')
@@ -197,8 +212,8 @@ function AbsenDay({ date }: { date: string }) {
         <div className="rounded-lg border bg-card p-2"><Timeline day={day} onPick={pick} /></div>
         <PanelHost show={shown} refreshing={refreshing} panels={{
           login: <LoginPage />,
-          shelia: token ? <SheliaCard {...shelia} offline={!online} visible={shown === 'shelia'} /> : null,
-          log: <MagangHubCard onSentAt={onSentAt} onConnected={setMhConnected} onLogbook={setLb} visible={shown === 'log'} reloadKey={reloadKey} offline={!online} />,
+          shelia: needsSetup.shelia ? setupCard : token ? <SheliaCard {...shelia} offline={!online} visible={shown === 'shelia'} /> : null,
+          log: needsSetup.log ? setupCard : <MagangHubCard onSentAt={onSentAt} onConnected={setMhConnected} onLogbook={setLb} visible={shown === 'log'} reloadKey={reloadKey} offline={!online} />,
           wait: day.checkOutAt ? <WaitPanel since={day.checkInAt} at={day.checkOutAt} now={now} /> : null,
           done: <DonePanel duties={day.duties} peak={peak} />,
           rest: <RestPanel rest={day.rest} date={date} />,

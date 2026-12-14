@@ -49,6 +49,9 @@ export function SetupProvider({ children }: { children: ReactNode }) {
   return <SetupCtx.Provider value={{ setup, stored, update, remind, extVersion: ext.version, refreshMh: mh.refresh, laptop }}>{children}</SetupCtx.Provider>
 }
 
+/** Null outside the provider (pages rendered alone in tests). */
+export const useSetupOptional = (): Ctx | null => useContext(SetupCtx)
+
 export function useSetup(): Ctx {
   const c = useContext(SetupCtx)
   if (!c) throw new Error('useSetup outside SetupProvider')

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import App from '@/App'
 import { SessionProvider } from '@/features/session/SessionProvider'
@@ -93,5 +93,40 @@ describe('the first-run gate and the login page', () => {
     vi.stubGlobal('fetch', vi.fn(async () => answer(200, { data: [] })))
     ui('/masuk')
     expect(await screen.findByRole('heading', { level: 1, name: 'Hari ini' })).toBeInTheDocument()
+  })
+})
+
+describe('Hari ini before setup is done', () => {
+  const realMatchMedia = window.matchMedia
+  const today = { data: { next_action: 'check_in', status: 'not_checked_in', sessions: [] } }
+  beforeEach(() => {
+    localStorage.clear(); localStorage.setItem('setup.state', '{}')
+    saveSession('t', { full_name: 'Ayu' }); stubExt(() => null)
+    vi.stubGlobal('fetch', vi.fn(async (u: string) => answer(200, String(u).includes('/user/today') ? today : { data: [] })))
+  })
+  afterEach(() => { vi.unstubAllGlobals(); localStorage.clear(); window.matchMedia = realMatchMedia })
+
+  it('the log panel points to Siapkan while the extension step is open; the timeline stays', async () => {
+    ui('/')
+    fireEvent.click(await screen.findByRole('button', { name: /^Log harian/ }))
+    const card = await screen.findByText('Siapkan Phoenix dulu')
+    expect(card.closest('[data-panel]')).toHaveAttribute('data-panel', 'log')
+    expect(within(card.closest('[data-panel]') as HTMLElement).getByRole('link', { name: 'Lanjutkan' })).toHaveAttribute('href', '/siapkan')
+    expect(screen.getByRole('list', { name: 'Tugas hari ini' })).toBeInTheDocument()
+  })
+
+  it('on a phone the setup card does not replace the Shelia panel', async () => {
+    window.matchMedia = ((q: string) => ({ matches: q === '(max-width: 767px)', addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+    ui('/')
+    expect(await screen.findByRole('heading', { name: 'Absen masuk' })).toBeVisible()
+    expect(screen.queryByText('Siapkan Phoenix dulu')).toBeNull()
+  })
+
+  it('with setup.done there is no card', async () => {
+    localStorage.setItem('setup.state', JSON.stringify({ done: true }))
+    ui('/')
+    fireEvent.click(await screen.findByRole('button', { name: /^Log harian/ }))
+    await screen.findByRole('heading', { name: 'Log harian' })
+    expect(screen.queryByText('Siapkan Phoenix dulu')).toBeNull()
   })
 })
