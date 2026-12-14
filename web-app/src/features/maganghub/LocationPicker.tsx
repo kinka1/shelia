@@ -20,9 +20,11 @@ const GEO_ERROR: Record<number, string> = {
 
 /** Peta OpenStreetMap dengan pin yang bisa digeser; GPS perangkat mengisi titiknya. */
 /** `value` is the chosen point; `shown` (default `value`) is where the pin and the fields sit: the point actually sent. */
-export function LocationPicker({ value, shown = value, onChange, disabled }: { value: LatLng; shown?: LatLng; onChange: (v: LatLng) => void; disabled?: boolean }) {
+export function LocationPicker({ value, shown = value, onChange, disabled, visible = true }: { value: LatLng; shown?: LatLng; onChange: (v: LatLng) => void; disabled?: boolean; visible?: boolean }) {
   const box = useRef<HTMLDivElement>(null)
   const map = useRef<{ map: any; pin: any } | null>(null)
+  // Leaflet measures its box once: a map made inside a hidden panel is 0 x 0 until told to measure again.
+  useEffect(() => { if (visible) { map.current?.map.invalidateSize(); map.current?.map.panTo([shown.lat, shown.lng]) } }, [visible]) // eslint-disable-line react-hooks/exhaustive-deps
   const change = useRef(onChange)
   change.current = onChange
   const [accuracy, setAccuracy] = useState<number | null>(null)

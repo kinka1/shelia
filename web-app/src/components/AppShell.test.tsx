@@ -156,7 +156,7 @@ describe('AppShell', () => {
     render(<MemoryRouter initialEntries={['/']}><SessionProvider><App /></SessionProvider></MemoryRouter>)
     expect(screen.getByRole('heading', { name: 'Masuk ke Shelia' })).toBeInTheDocument()
     expect(screen.getByLabelText('NIK')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'MagangHub', hidden: true })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Log harian', hidden: true })).toBeInTheDocument()
     expect(within(screen.getByRole('list', { name: 'Tugas hari ini' })).getAllByText('Perlu login')).toHaveLength(2)
     expect(screen.getByRole('button', { name: 'Menu akun' })).toBeInTheDocument() // always there, also without Shelia
     expect(f.mock.calls.some(([u]) => String(u).startsWith('/api/'))).toBe(false)

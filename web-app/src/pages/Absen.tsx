@@ -113,7 +113,7 @@ function AbsenDay({ date }: { date: string }) {
         <PanelHost show={shown} panels={{
           login: <LoginPage />,
           shelia: token ? <SheliaCard {...shelia} /> : null,
-          log: <MagangHubCard onSentAt={setSentAt} onConnected={setMhConnected} onLogbook={setLb} />,
+          log: <MagangHubCard onSentAt={setSentAt} onConnected={setMhConnected} onLogbook={setLb} visible={shown === 'log'} />,
           wait: <h2 className="text-base font-semibold">Tinggal pulang</h2>,
           done: <h2 className="text-base font-semibold">Semua beres hari ini</h2>,
           rest: <h2 className="text-base font-semibold">{day.rest?.label ?? 'Hari libur'}</h2>,

@@ -85,7 +85,7 @@ describe('MagangHubCard sending', () => {
     const m = meters(sent, { latitude: -7.308430344545027, longitude: 112.785199930883 })
     expect(m).toBeGreaterThanOrEqual(1); expect(m).toBeLessThanOrEqual(5)
     finish({ ok: true, status: 201 })
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Periksa sebelum kirim' })).toBeNull())
     expect(localStorage.getItem('maganghub.draft')).toBeNull() // sent: the draft is gone
   })
 
@@ -102,15 +102,28 @@ describe('MagangHubCard sending', () => {
     expect(sends(s)[0]).toMatchObject(shown())
   })
 
+  it('Ubah returns to the form with the texts kept', async () => {
+    setup()
+    render(<MagangHubCard />)
+    await screen.findByLabelText('Tanggal')
+    fill()
+    fireEvent.click(await screen.findByRole('button', { name: 'Kirim log' }))
+    const review = await screen.findByRole('region', { name: 'Periksa sebelum kirim' })
+    expect(review).toHaveTextContent('Hadir')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Ubah' }))
+    expect((screen.getByRole('textbox', { name: 'Aktivitas' }) as HTMLTextAreaElement).value.length).toBeGreaterThanOrEqual(100)
+  })
+
   it('cancel sends nothing, and nothing ever goes to our server', async () => {
     const s = setup()
     render(<MagangHubCard />)
     await screen.findByLabelText('Tanggal')
     fill()
     fireEvent.click(await screen.findByRole('button', { name: 'Kirim log' }))
-    expect(await screen.findByRole('dialog')).toHaveTextContent('Hadir')
-    fireEvent.click(screen.getByRole('button', { name: 'Batal' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(await screen.findByRole('region', { name: 'Periksa sebelum kirim' })).toHaveTextContent('Hadir')
+    fireEvent.click(screen.getByRole('button', { name: 'Ubah' }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Periksa sebelum kirim' })).toBeNull())
     expect(sends(s)).toHaveLength(0)
     const f = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
     expect(f.mock.calls.every(([, i]) => !i || !(i as RequestInit).method || (i as RequestInit).method === 'GET')).toBe(true)
@@ -124,7 +137,7 @@ describe('MagangHubCard sending', () => {
     fill(); await kirim()
     expect(await screen.findByRole('alert')).toHaveTextContent('Aktivitas terlalu pendek')
     answer = { error: 'login' }
-    fireEvent.click(screen.getByRole('button', { name: 'Kirim ke MagangHub' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Kirim ulang ke MagangHub' }))
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Login MagangHub'))
   })
 })
@@ -229,7 +242,7 @@ describe('MagangHubCard gates', () => {
     render(<MagangHubCard />)
     await screen.findByLabelText('Tanggal')
     fill()
-    expect(await screen.findByText('Belum bisa memastikan log hari ini.')).toBeInTheDocument()
+    expect(await screen.findByText('Belum bisa memastikan log hari ini, jadi Phoenix belum mengirim. Ini mencegah log ganda.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Kirim log' })).toBeDisabled()
     fail = false
     fireEvent.click(screen.getByRole('button', { name: 'Cek lagi' }))
@@ -251,13 +264,15 @@ describe('MagangHubCard gates', () => {
     expect(screen.queryByRole('button', { name: 'Kirim ke MagangHub' })).toBeNull()
   })
 
-  it('without a token: a connect step instead of the form, then the form', async () => {
+  it('without a token: a connect step above the form; the form and its draft stay', async () => {
     localStorage.removeItem('maganghub.token')
     let tokenAnswer: any = { error: 'login' }
     const s = setup({ answer: () => tokenAnswer })
     render(<MagangHubCard />)
     const btn = await screen.findByRole('button', { name: 'Hubungkan MagangHub' })
-    expect(screen.queryByRole('textbox', { name: 'Aktivitas' })).toBeNull()
+    expect(screen.getByRole('textbox', { name: 'Aktivitas' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Kirim log' })).toBeDisabled()
+    expect(screen.getByText('Hubungkan MagangHub dulu untuk mengirim.')).toBeInTheDocument()
     tokenAnswer = { ok: true, token: 'fresh' }
     fireEvent.click(btn)
     expect(await screen.findByRole('textbox', { name: 'Aktivitas' })).toBeInTheDocument()
@@ -268,15 +283,15 @@ describe('MagangHubCard gates', () => {
     setup({ status: 401, answer: () => ({ error: 'login' }) })
     render(<MagangHubCard />)
     expect(await screen.findByText('Token MagangHub kedaluwarsa')).toBeInTheDocument()
-    expect(screen.queryByRole('textbox', { name: 'Aktivitas' })).toBeNull()
+    expect(screen.getByRole('textbox', { name: 'Aktivitas' })).toBeInTheDocument()
   })
 
-  it('without the extension and a token: install steps instead of the form', async () => {
+  it('without the extension and a token: install steps above the form', async () => {
     localStorage.removeItem('maganghub.token')
     setup({ installed: false })
     render(<MagangHubCard />)
     expect(await screen.findByRole('link', { name: /Unduh ekstensi/ })).toHaveAttribute('href', '/phoenix-maganghub.zip')
-    expect(screen.queryByRole('textbox', { name: 'Aktivitas' })).toBeNull()
+    expect(screen.getByRole('textbox', { name: 'Aktivitas' })).toBeInTheDocument()
   })
 
   it('refreshes a missing token silently on load', async () => {
@@ -469,9 +484,9 @@ describe('MagangHubCard logbook send', () => {
     await screen.findByText('Juga dikirim ke Logbook · Ayu')
     fill()
     fireEvent.click(await screen.findByRole('button', { name: 'Kirim log' }))
-    expect(await screen.findByRole('dialog')).toHaveTextContent('Aktivitas, 08:00 sampai 17:00')
+    expect(await screen.findByRole('region', { name: 'Periksa sebelum kirim' })).toHaveTextContent('Aktivitas, 08:00 sampai 17:00')
     fireEvent.click(screen.getByRole('button', { name: 'Kirim ke MagangHub dan Logbook' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Periksa sebelum kirim' })).toBeNull())
     expect(sends(s)).toHaveLength(1)
     expect(saves()).toHaveLength(1)
     expect(saves()[0].data).toMatchObject({ activities: L, evidence: 'https://gitlab.com/o/r' })
@@ -517,8 +532,9 @@ describe('MagangHubCard logbook send', () => {
     render(<MagangHubCard />)
     await kirimBoth()
     expect(await screen.findByRole('alert')).toHaveTextContent('MagangHub menolak (HTTP 422): x')
+    expect(screen.getByText('MagangHub belum menerima log. Belum ada log hari ini di MagangHub, jadi aman dikirim ulang.')).toBeInTheDocument()
     expect(screen.getByText('Logbook: sudah terisi')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Kirim ke MagangHub' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Kirim ulang ke MagangHub' })).toBeInTheDocument()
   })
 
   it('MagangHub sent before the page opened: Kirim ke Logbook alone, no dialog', async () => {
@@ -526,7 +542,7 @@ describe('MagangHubCard logbook send', () => {
     render(<MagangHubCard />)
     fireEvent.click(await screen.findByRole('button', { name: 'Kirim ke Logbook' }))
     expect(await screen.findByText('Logbook terisi')).toBeInTheDocument()
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Periksa sebelum kirim' })).toBeNull()
     expect(saves()[0].data.activities).toBe('TEKS')
   })
 
@@ -538,7 +554,7 @@ describe('MagangHubCard logbook send', () => {
     expect(await screen.findByText('MagangHub: Terkirim')).toBeInTheDocument()
     expect(screen.getByText('Logbook: Mengirim…')).toBeInTheDocument()
     release()
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Periksa sebelum kirim' })).toBeNull())
   })
 
   it('a changed PIN can be fixed from the Terkirim view', async () => {
