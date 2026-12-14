@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { LB_URL, lbDate, lbEvidence, lbLogin, lbRow, lbSend, lbToday, logDone } from './logbook'
+import { LB_URL, lbDate, lbEvidence, lbLogin, lbMonth, lbRow, lbSend, lbToday, logDone } from './logbook'
 
 const AUTH = { email: 'a@b.c', pin: '012345', user: { userId: 'MH1', nama: 'Ayu', mentorId: 'MNT1' } }
 const row = (Date: string, o = {}) => ({ No: '1', Date, Activities: 'x', ...o })
@@ -119,5 +119,22 @@ describe('logbook client', () => {
     expect(logDone({ mhSent: true, lbConnected: true, lbSent: false })).toBe(false)
     expect(logDone({ mhSent: true, lbConnected: true, lbSent: true })).toBe(true)
     expect(logDone({ mhSent: false, lbConnected: true, lbSent: true })).toBe(false)
+  })
+})
+
+describe('lbMonth', () => {
+  const AUTH2 = { email: 'a@b.c', pin: '012345', user: { userId: 'u', nama: 'Ayu', mentorId: 'm' } }
+  it('reads one month of rows with the real field names', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ status: 'success', data: { dailyActivities: [
+      { Date: 'Kamis, 10 Desember 2026', Start: '08:00', End: '17:00', Activities: 'Merombak beranda', 'Status Review': 'Menunggu' },
+      { Date: 'Senin, 30 November 2026', Start: '08:00', End: '17:00', Activities: 'x', 'Status Review': 'Menunggu' },
+    ] } }))))
+    expect(await lbMonth(AUTH2, '2026-12')).toEqual({ rows: [{ date: '2026-12-10', start: '08.00', end: '17.00', activities: 'Merombak beranda', review: 'Menunggu' }] })
+    vi.unstubAllGlobals()
+  })
+  it('passes an error through', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ status: 'error', message: 'PIN salah' }))))
+    expect(await lbMonth(AUTH2, '2026-12')).toMatchObject({ error: expect.stringContaining('PIN salah') })
+    vi.unstubAllGlobals()
   })
 })

@@ -80,6 +80,16 @@ export async function lbToday(auth: LbAuth, date: string): Promise<{ sent: boole
   return { sent: rows.some((r) => rowDay(r) === date) }
 }
 
+/** One month of rows for Riwayat (the same getData call; the Logbook returns every row). */
+export async function lbMonth(auth: LbAuth, period: string): Promise<{ rows: import('./riwayat').LbRow[] } | Err> {
+  const b = await call('getData', auth.email, auth.pin)
+  if ('error' in b) return b as Err
+  const all: any[] = Array.isArray(b.data?.dailyActivities) ? b.data.dailyActivities : []
+  const t = (v: unknown) => String(v ?? '').replace(':', '.')
+  return { rows: all.map((r) => ({ date: rowDay(r), start: t(r.Start), end: t(r.End), activities: String(r.Activities ?? ''), review: String(r['Status Review'] ?? '') }))
+    .filter((r) => r.date.startsWith(period)) }
+}
+
 /** The saveDailyActivity data for a new row, as the logbook's own form sends it. */
 export function lbRow(auth: LbAuth, date: string, activities: string, evidence: string): Record<string, unknown> {
   const text = activities.trim()
