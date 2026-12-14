@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { describeBody, redactHeaders, redactJson, redactPath } from './redact'
+import { describeBody, redactHeaders, redactJson, redactPath, redactText } from './redact'
 
 export type Source = 'shelia' | 'maganghub' | 'logbook'
 export interface LogEntry {
@@ -57,7 +57,7 @@ export function titleFor(method: string, path: string): string {
 async function readBody(res: Response): Promise<unknown> {
   try {
     const t = await res.clone().text()
-    try { return redactJson(JSON.parse(t)) } catch { return t ? t.slice(0, 2000) : '' }
+    try { return redactJson(JSON.parse(t)) } catch { return t ? redactText(t.slice(0, 2000)) : '' }
   } catch (e) {
     return `(tidak terbaca: ${e})`
   }
