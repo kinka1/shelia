@@ -11,7 +11,7 @@ export type LatLng = { lat: number; lng: number }
 export const OFFICE: LatLng = { lat: CONFIG.LAT, lng: CONFIG.LNG }
 
 const LABEL = 'text-xs font-semibold text-muted-foreground'
-const READ_ONLY = 'bg-muted text-muted-foreground tabular-nums focus-visible:ring-0'
+const READ_ONLY = 'bg-muted text-muted-foreground tabular-nums'
 const GEO_ERROR: Record<number, string> = {
   1: 'Izin lokasi ditolak. Izinkan lokasi di pengaturan browser, atau geser pin di peta.',
   2: 'Lokasi perangkat tidak tersedia. Geser pin di peta.',

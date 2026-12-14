@@ -36,7 +36,7 @@ export function JsonView({ value }: { value: unknown }) {
     <div className="relative">
       <button
         type="button" onClick={copy}
-        className="absolute right-2 top-2 rounded-md bg-code-chip px-2.5 py-1 text-xs font-medium text-white hover:bg-code-chip/80 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        className="absolute right-2 top-2 rounded-md bg-code-chip px-2.5 py-1 text-xs font-medium text-white hover:bg-code-chip/80"
       >
         Salin
       </button>

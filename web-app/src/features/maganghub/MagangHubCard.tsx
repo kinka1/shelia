@@ -33,7 +33,7 @@ const CONN = {
 } as const
 
 const LABEL = 'text-xs font-semibold text-muted-foreground'
-const READ_ONLY = 'bg-muted text-muted-foreground focus-visible:ring-0'
+const READ_ONLY = 'bg-muted text-muted-foreground'
 
 // Today's unsent texts and location, kept in this browser so closing the tab loses nothing.
 // Tied to the date, so yesterday's draft never fills today's log; removed once sent.

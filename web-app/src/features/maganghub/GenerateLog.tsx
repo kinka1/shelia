@@ -233,7 +233,7 @@ export function GenerateLog({ value, onChange, onBusy }: { value: LogTexts; onCh
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="gen-model"><span>Model DeepSeek</span><span aria-hidden className="text-destructive-ink">{' '}*</span></Label>
               <select id="gen-model" required aria-required value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })}
-                className="h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
+                className="h-9 rounded-md border border-input bg-card hover:border-muted-foreground focus-visible:border-ring aria-[invalid=true]:border-destructive transition-colors duration-fade px-3 text-base md:text-sm">
                 {MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
               </select>
             </div>
