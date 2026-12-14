@@ -1,32 +1,101 @@
-import { describe, expect, it } from 'vitest'
-import { render, screen } from '@testing-library/react'
-import { TodayStatus, lbItem, mhItem, remindStatus, sheliaItem } from './Absen'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { useEffect } from 'react'
+import { DayProvider, useDayOpen } from '@/features/today/dayContext'
+import Absen, { remindStatus } from './Absen'
 
-const base = { work_date: '2026-11-17', message: 'Silakan check-in' }
-const sess = (o: object) => [{ work_date: '2026-11-17', check_in_time: '2026-11-17 08:02:00', ...o }]
+// The cards are stubbed: these tests are about the page (timeline, panel choice, count), not the forms.
+const st = vi.hoisted(() => ({
+  today: null as any, token: 't' as string | null,
+  mh: { connected: true, sentAt: null as string | null }, lb: { connected: false, sent: false, error: false },
+  report: { sent: (_: string | null) => {} },
+}))
+vi.mock('@/features/session/SessionProvider', () => ({ useSession: () => ({ token: st.token, employee: { full_name: 'Ayu' } }) }))
+vi.mock('@/features/shelia/useToday', () => ({ useToday: () => ({ today: st.today, shifts: [], loading: false, reload: vi.fn(), error: '' }) }))
+vi.mock('@/features/shelia/SheliaCard', () => ({ SheliaCard: () => <h2>Absen masuk</h2> }))
+vi.mock('@/features/session/LoginPage', () => ({ default: () => <h2>Masuk ke Shelia</h2> }))
+vi.mock('@/features/maganghub/MagangHubCard', () => ({
+  MagangHubCard: ({ onSentAt, onConnected, onLogbook }: any) => {
+    useEffect(() => { onConnected?.(st.mh.connected); onSentAt?.(st.mh.sentAt); onLogbook?.(st.lb); st.report.sent = (s) => onSentAt?.(s) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+    return <><h2>Log harian</h2><textarea aria-label="Aktivitas" /></>
+  },
+}))
+vi.mock('@/features/remind/useRemindMe', () => ({ useRemindMe: () => ({ me: null, reload: vi.fn() }) }))
+vi.mock('@/features/remind/useRemindReport', () => ({ useRemindReport: () => {} }))
+vi.mock('@/lib/extension', () => ({ extRemind: vi.fn() }))
 
-describe('sheliaItem (kartu status absen)', () => {
-  it('belum masuk → todo dengan aksi check-in', () => {
-    const it_ = sheliaItem({ ...base, status: 'not_checked_in', next_action: 'check_in', sessions: [] }, false)!
-    expect([it_.tone, it_.value, it_.action]).toEqual(['todo', 'Belum masuk', 'Check-in sekarang'])
+const MON = '2026-12-14'
+const notIn = { status: 'not_checked_in', next_action: 'check_in', sessions: [] }
+const inNow = { status: 'checked_in', next_action: 'check_out', sessions: [{ work_date: MON, check_in_time: `${MON} 07:41:00`, shift: { check_out_start_at: `${MON} 17:00:00` } }] }
+const Count = () => <output aria-label="open">{String(useDayOpen())}</output>
+const ui = () => render(<DayProvider><Absen /><Count /></DayProvider>)
+const panel = (name: string) => screen.getByRole('heading', { name, hidden: true }).closest('[data-panel]') as HTMLElement
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(`${MON}T02:00:00Z`)) // Monday 09.00 WIB
+  Object.assign(st, { today: notIn, token: 't', mh: { connected: true, sentAt: null }, lb: { connected: false, sent: false, error: false } })
+})
+afterEach(() => vi.useRealTimers())
+
+describe('Hari ini', () => {
+  it('shows "Hari ini", the long date and "1 dari 3" with a 3-segment bar', () => {
+    st.today = inNow
+    ui()
+    expect(screen.getByRole('heading', { level: 1, name: 'Hari ini' })).toBeInTheDocument()
+    expect(screen.getByText('Senin, 14 Desember 2026')).toBeInTheDocument()
+    expect(screen.getByText('1 dari 3 selesai')).toBeInTheDocument()
+    expect(screen.getAllByTestId('segment').map((s) => s.dataset.done)).toEqual(['true', 'false', 'false'])
   })
-  it('sudah masuk, belum pulang → partial dengan aksi check-out', () => {
-    const it_ = sheliaItem({ ...base, status: 'checked_in', next_action: 'check_out', sessions: sess({}) }, false)!
-    expect([it_.tone, it_.value, it_.action]).toEqual(['partial', 'Sudah masuk 08:02', 'Check-out'])
+
+  it('the timeline lists Masuk, Log harian, Pulang (and Logbook when connected) with state words', () => {
+    st.lb = { connected: true, sent: false, error: false }
+    ui()
+    const list = screen.getByRole('list', { name: 'Tugas hari ini' })
+    expect(within(list).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'MasukBelum masuk', 'Log harianBelum diisi', 'LogbookBelum diisi', 'PulangSetelah masuk',
+    ])
+    expect(within(list).getByRole('button', { name: /Masuk/ })).toHaveAttribute('aria-current', 'step')
   })
-  it('selesai → done tanpa aksi, jam masuk dan pulang', () => {
-    const it_ = sheliaItem({ ...base, status: 'late', next_action: 'none', sessions: sess({ check_out_time: '2026-11-17 17:05:00' }) }, false)!
-    expect([it_.tone, it_.value, it_.action]).toEqual(['done', 'Masuk 08:02 · pulang 17:05 (terlambat)', undefined])
+
+  it('the panel follows the next step: Absen masuk before check-in, Log harian after', () => {
+    const { unmount } = ui()
+    expect(panel('Absen masuk')).toBeVisible()
+    expect(panel('Log harian')).not.toBeVisible()
+    unmount(); st.today = inNow; ui()
+    expect(panel('Log harian')).toBeVisible()
   })
-  it('masih memuat → null (skeleton)', () => expect(sheliaItem(null, true)).toBeNull())
-  it('MagangHub belum terhubung → todo dengan aksi hubungkan', () => {
-    expect(mhItem(null, false)).toMatchObject({ tone: 'todo', value: 'Belum terhubung', action: 'Hubungkan' })
-    expect(mhItem(null, true)).toMatchObject({ tone: 'todo', value: 'Belum diisi', action: 'Isi log' })
-    expect(mhItem('08:01', true)).toMatchObject({ tone: 'done', value: 'Terkirim 08:01' })
+
+  it('no Shelia login: the login panel', () => {
+    st.token = null; st.today = null
+    ui()
+    expect(panel('Masuk ke Shelia')).toBeVisible()
   })
-  it('belum login Shelia → todo dengan aksi login', () => {
-    const it_ = sheliaItem(null, false, false)!
-    expect([it_.tone, it_.value, it_.action]).toEqual(['todo', 'Belum login', 'Login'])
+
+  it('a click on a timeline row opens that duty panel and focuses its heading', () => {
+    ui()
+    fireEvent.click(screen.getByRole('button', { name: /Log harian/ }))
+    expect(panel('Log harian')).toBeVisible()
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Log harian' }))
+  })
+
+  it('does not swap the panel while a field in it has focus', () => {
+    st.today = inNow
+    ui()
+    const field = screen.getByRole('textbox', { name: 'Aktivitas' })
+    field.focus()
+    act(() => st.report.sent('13.05')) // the log was sent from another device: the next step is now the wait
+    expect(panel('Log harian')).toBeVisible()
+    expect(document.activeElement).toBe(field)
+  })
+
+  it('publishes the open count to the shell, and nothing on a rest day', () => {
+    const { unmount } = ui()
+    expect(screen.getByLabelText('open')).toHaveTextContent('3')
+    unmount()
+    vi.setSystemTime(new Date('2026-12-19T02:00:00Z')) // Saturday
+    ui()
+    expect(screen.getByLabelText('open')).toHaveTextContent('null')
   })
 })
 
@@ -38,22 +107,4 @@ describe('remindStatus (what the reminder extension is told)', () => {
     expect(remindStatus({ status: 'checked_in', next_action: 'done' }, true, d)).toEqual({ date: d, masuk: true, pulang: true, log: true }))
   it('not checked in yet', () =>
     expect(remindStatus({ status: 'absent', next_action: 'check_in' }, false, d)).toEqual({ date: d, masuk: false, pulang: false, log: false }))
-})
-
-describe('Logbook in the status card', () => {
-  it('lbItem', () => {
-    expect(lbItem(false, false)).toMatchObject({ name: 'Logbook', tone: 'todo', value: 'Belum diisi', action: 'Isi log', target: 'form-maganghub' })
-    expect(lbItem(true, false)).toMatchObject({ tone: 'done', value: 'Terisi' })
-    expect(lbItem(false, true)).toMatchObject({ tone: 'todo', value: 'Status belum dimuat' })
-    expect(lbItem(false, true).action).toBeUndefined()
-  })
-
-  it('TodayStatus counts the logbook only when connected', () => {
-    const mh = mhItem('08:01', true), sh = sheliaItem(null, false, false)!
-    const { rerender } = render(<TodayStatus shelia={sh} mh={mh} lb={null} loading={false} />)
-    expect(screen.getByText('1 dari 2 selesai')).toBeInTheDocument()
-    expect(screen.queryByText('Logbook')).toBeNull()
-    rerender(<TodayStatus shelia={sh} mh={mh} lb={lbItem(true, false)} loading={false} />)
-    expect(screen.getByText('2 dari 3 selesai')).toBeInTheDocument()
-  })
 })

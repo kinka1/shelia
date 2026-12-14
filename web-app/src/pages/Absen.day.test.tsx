@@ -30,10 +30,10 @@ describe('Absen across midnight', () => {
     vi.setSystemTime(new Date('2026-12-14T16:59:30Z')) // 23.59.30 WIB, everything done today
     const { default: Absen } = await import('./Absen')
     render(<Absen />)
-    fireEvent.change(screen.getByRole('textbox', { name: 'Aktivitas' }), { target: { value: 'teks kemarin' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Aktivitas', hidden: true }), { target: { value: 'teks kemarin' } })
     day.today = null; day.sentAt = null // what the backends say for the new day
     act(() => { vi.advanceTimersByTime(60_000) })
-    expect(screen.getByRole('textbox', { name: 'Aktivitas' })).toHaveValue('')
+    expect(screen.getByRole('textbox', { name: 'Aktivitas', hidden: true })).toHaveValue('')
     const newDay = report.mock.calls.map(([p]) => p as any).filter((p) => p.date === '2026-12-15')
     expect(newDay.length).toBeGreaterThan(0)
     expect(newDay.some((p) => p.log || p.sheliaToday)).toBe(false)

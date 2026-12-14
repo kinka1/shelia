@@ -15,7 +15,6 @@ import { extRemind, remindSchedule } from '@/lib/extension'
 import { CameraCapture } from './CameraCapture'
 import { SessionNotes } from './Sessions'
 import type { useToday } from './useToday'
-import { StatusPill } from './Sessions'
 
 const STEPS = ['1 · Shift dipilih', '2 · Foto wajah', '3 · Kirim']
 const hhmm = (t: unknown) => (typeof t === 'string' ? t.slice(0, 5) : '?')
@@ -34,7 +33,6 @@ function Note({ tone, children }: { tone: 'warning' | 'destructive' | 'info'; ch
 }
 
 export function SheliaCard({ today, shifts, loading, reload, error }: ReturnType<typeof useToday>) {
-  const refreshing = loading && !!today
   const [shiftId, setShiftId] = useState('')
   const [reason, setReason] = useState('')
   const [photo, setPhoto] = useState<Blob | null>(null)
@@ -135,18 +133,8 @@ export function SheliaCard({ today, shifts, loading, reload, error }: ReturnType
   const summary = `Selesai untuk hari ini${inAt !== '-' ? ` · masuk ${inAt}` : ''}`
   return (
     <section>
-      <div className="flex items-center gap-2">
-        <h2 className="flex items-center gap-2 text-base font-semibold">
-          Shelia
-        </h2>
-        <span className="flex-1" />
-        <StatusPill status="closed" label="Terhubung" />
-        <Button variant="outline" size="sm" className="h-6 rounded-md px-2 text-xs font-semibold" disabled={loading} onClick={() => void reload()}>
-          {loading ? 'Memuat…' : 'Muat ulang status'}
-        </Button>
-      </div>
-      {/* While Muat ulang status runs the card is greyed and can't be clicked (unlocks on success or failure). */}
-      <div inert={refreshing} aria-busy={refreshing || undefined} className={refreshing ? 'pointer-events-none select-none opacity-50 transition-opacity' : 'transition-opacity'}>
+      <h2 className="text-base font-semibold">{isIn ? 'Absen masuk' : kind === 'check_out' ? 'Absen pulang' : 'Absen'}</h2>
+      <div>
       {done ? (
         <div className="mt-1 flex items-center gap-2 text-label">
           <CheckCircle2 className="size-4 shrink-0 text-success-ink" aria-hidden />

@@ -112,7 +112,7 @@ function Shell({ children }: { children: ReactNode }) {
   const first = useRef(true)
   useEffect(() => {
     if (first.current) { first.current = false; return }
-    window.scrollTo?.(0, 0)
+    ;(document.scrollingElement ?? document.documentElement).scrollTop = 0
     const h = document.querySelector<HTMLElement>('#main h1')
     h?.setAttribute('tabindex', '-1')
     h?.focus({ preventScroll: true })

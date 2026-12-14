@@ -156,8 +156,8 @@ describe('AppShell', () => {
     render(<MemoryRouter initialEntries={['/']}><SessionProvider><App /></SessionProvider></MemoryRouter>)
     expect(screen.getByRole('heading', { name: 'Masuk ke Shelia' })).toBeInTheDocument()
     expect(screen.getByLabelText('NIK')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'MagangHub' })).toBeInTheDocument()
-    expect(screen.getByText('Belum login')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'MagangHub', hidden: true })).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'Tugas hari ini' })).getAllByText('Perlu login')).toHaveLength(2)
     expect(screen.getByRole('button', { name: 'Menu akun' })).toBeInTheDocument() // always there, also without Shelia
     expect(f.mock.calls.some(([u]) => String(u).startsWith('/api/'))).toBe(false)
   })
@@ -179,12 +179,10 @@ describe('AppShell', () => {
     saveSession('t', { full_name: 'Budi', nik: '123', branch_name: 'Surabaya' })
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data: { next_action: 'none', sessions: [] } }))))
     render(<MemoryRouter initialEntries={['/']}><SessionProvider><App /></SessionProvider></MemoryRouter>)
-    const shelia = (await screen.findByRole('heading', { name: 'Shelia' })).closest('section')!
-    expect(within(shelia).getByText('Terhubung')).toBeInTheDocument()
-    expect(within(shelia).getByRole('button', { name: 'Muat ulang status' })).toHaveTextContent('Muat ulang status')
+    const shelia = (await screen.findByRole('heading', { name: 'Absen', hidden: true })).closest('[data-panel]')!
     fireEvent.pointerDown(screen.getByRole('button', { name: 'Menu akun' }), { button: 0, ctrlKey: false })
     expect(await screen.findByText('Budi')).toBeInTheDocument()
-    expect(within(shelia).queryByRole('button', { name: /Keluar/ })).toBeNull()
+    expect(within(shelia as HTMLElement).queryByRole('button', { name: /Keluar/, hidden: true })).toBeNull()
     fireEvent.click(screen.getByRole('menuitem', { name: 'Keluar dari Shelia' }))
     expect(await screen.findByLabelText('NIK')).toBeInTheDocument()
   })
@@ -198,7 +196,8 @@ describe('AppShell', () => {
     expect(await screen.findByText('Belum diisi')).toBeInTheDocument()
     fireEvent.pointerDown(screen.getByRole('button', { name: 'Menu akun' }), { button: 0, ctrlKey: false })
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Keluar dari MagangHub' }))
-    expect(await screen.findByText('Belum terhubung', { selector: 'p' })).toBeInTheDocument()
+    expect(await within(screen.getByRole('list', { name: 'Tugas hari ini' })).findByText('Belum terhubung')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^Log harian/ })) // no Shelia login: the user opens the log row
     fireEvent.click(await screen.findByRole('button', { name: 'Hubungkan MagangHub' }))
     expect(await screen.findByText('Belum diisi')).toBeInTheDocument()
   })
@@ -216,20 +215,13 @@ describe('AppShell', () => {
     expect(screen.queryByText(/Sesi 1/)).toBeNull()
   })
 
-  it('Muat ulang status greys out and locks the Shelia card until it finishes', async () => {
+  it('the Shelia panel has no Muat ulang status button and is never greyed out', async () => {
     saveSession('t', { full_name: 'Budi' })
-    let hold: ((r: Response) => void) | null = null
-    const body = () => new Response(JSON.stringify({ data: { next_action: 'none', sessions: [] } }))
-    vi.stubGlobal('fetch', vi.fn(() => (hold === null ? Promise.resolve(body()) : new Promise<Response>((r) => { hold = r }))))
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data: { next_action: 'check_in', status: 'not_checked_in', sessions: [] } }))))
     render(<MemoryRouter initialEntries={['/']}><SessionProvider><App /></SessionProvider></MemoryRouter>)
-    const shelia = (await screen.findByRole('heading', { name: 'Shelia' })).closest('section')!
-    await within(shelia).findByRole('button', { name: 'Muat ulang status' })
-    hold = () => {}
-    fireEvent.click(within(shelia).getByRole('button', { name: 'Muat ulang status' }))
-    await waitFor(() => expect(shelia.querySelector('[inert]')).not.toBeNull())
-    expect(shelia.querySelector('[inert]')!.className).toMatch(/opacity/)
-    hold!(body())
-    await waitFor(() => expect(shelia.querySelector('[inert]')).toBeNull())
+    const shelia = (await screen.findByRole('heading', { name: 'Absen masuk' })).closest('[data-panel]')!
+    expect(within(shelia as HTMLElement).queryByRole('button', { name: /Muat ulang/ })).toBeNull()
+    expect(shelia.querySelector('[inert]')).toBeNull()
   })
 })
 

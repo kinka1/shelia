@@ -113,7 +113,7 @@ describe('AccountMenu', () => {
     ui('/riwayat')
     fireEvent.click(within(await openMenu()).getByRole('menuitem', { name: 'Keluar dari MagangHub' }))
     fireEvent.click(screen.getAllByRole('link', { name: /Hari ini|Absen/ })[0])
-    expect(await screen.findByText('Belum terhubung', { selector: 'p' })).toBeInTheDocument()
+    expect(await within(await screen.findByRole('list', { name: 'Tugas hari ini' })).findByText('Belum terhubung')).toBeInTheDocument()
     expect(screen.queryByDisplayValue('rahasia')).toBeNull()
   })
 
@@ -123,7 +123,7 @@ describe('AccountMenu', () => {
     localStorage.setItem('logbook.auth', LB)
     stubFetch(); stubExt((m) => (m.type === 'hello' ? { ok: true, version: '1.2.7' } : null))
     ui('/')
-    await screen.findByRole('button', { name: 'Kirim log' })
-    expect(screen.queryByRole('button', { name: /^Keluar/ })).toBeNull()
+    await screen.findByRole('button', { name: 'Kirim log', hidden: true })
+    expect(screen.queryByRole('button', { name: /^Keluar/, hidden: true })).toBeNull()
   })
 })
