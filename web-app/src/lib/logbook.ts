@@ -21,7 +21,7 @@ export function getLbAuth(): LbAuth | null {
 }
 export const setLbAuth = (a: LbAuth): void => { try { localStorage.setItem(KEY, JSON.stringify(a)) } catch { /* storage blocked */ } }
 export const clearLbAuth = (): void => {
-  try { localStorage.removeItem(KEY) } catch { /* storage blocked */ }
+  try { for (const k of [KEY, 'logbook.today']) localStorage.removeItem(k) } catch { /* storage blocked */ }
   window.dispatchEvent(new CustomEvent(SIGNED_OUT, { detail: 'logbook' }))
 }
 
