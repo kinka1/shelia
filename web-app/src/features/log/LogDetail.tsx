@@ -14,7 +14,7 @@ const shortScript = (p: string) => p.replace(/(AKfy[\w-]{4})[\w-]{12,}([\w-]{4})
 
 /** One call: the cause, where and how long, the calls before it, and the bodies. */
 export function LogDetail({ entry, before, now }: { entry: LogEntry; before: LogEntry[]; now: number }) {
-  const cause = causeOf(entry)
+  const cause = causeOf(entry, now)
   const lock = (v: unknown) => hiddenKeys(v).length
   const hidden = [...hiddenKeys(entry.reqBody), ...hiddenKeys(entry.resBody), ...hiddenKeys(entry.reqHeaders), ...hiddenKeys(entry.resHeaders)]
   const keys = [...new Set(hidden)]

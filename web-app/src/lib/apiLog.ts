@@ -24,13 +24,15 @@ export function useApiLog(): LogEntry[] {
 }
 
 /** Bersihkan; returns an undo that puts the cleared calls back, merged with newer ones by time. */
+let cleared: LogEntry[] = [] // the last Bersihkan, kept up to date so its undo brings finished calls back
 export function clearLog(): () => void {
-  const saved = entries
+  cleared = entries
   entries = []
   emit()
   return () => {
     const ids = new Set(entries.map((e) => e.id))
-    entries = [...entries, ...saved.filter((e) => !ids.has(e.id))].sort((a, b) => b.at - a.at).slice(0, MAX)
+    entries = [...entries, ...cleared.filter((e) => !ids.has(e.id))].sort((a, b) => b.at - a.at).slice(0, MAX)
+    cleared = []
     emit()
   }
 }
@@ -91,11 +93,11 @@ export async function loggedFetch(url: string, init: RequestInit & { action: str
     throw e
   } finally {
     // The same entry is completed; a call cleared by Bersihkan meanwhile stays cleared.
+    const done: LogEntry = { ...entry, status: res ? res.status : null, ms: Date.now() - started, resHeaders: res ? redactHeaders(res.headers) : {}, resBody }
     if (entries.some((e) => e.id === entry.id)) {
-      const done: LogEntry = { ...entry, status: res ? res.status : null, ms: Date.now() - started, resHeaders: res ? redactHeaders(res.headers) : {}, resBody }
       entries = entries.map((e) => (e.id === entry.id ? done : e))
       emit()
-    }
+    } else cleared = cleared.map((e) => (e.id === entry.id ? done : e))
   }
 }
 
@@ -140,13 +142,15 @@ export function groupActions(list: LogEntry[]): ActionCard[] {
 
 const SOURCE = { shelia: 'Shelia', maganghub: 'MagangHub', logbook: 'Logbook' } as const
 /** The one-line cause for a failed call, worded for its source; '' when the call did not fail. */
-export function causeOf(e: LogEntry): string {
+export function causeOf(e: LogEntry, now = Date.now()): string {
+  if (e.status === 'pending') return !isStale(e, now) ? '' : e.method === 'GET' ? 'Tidak ada jawaban' : 'Tidak ada jawaban; belum pasti terkirim'
   if (!isBad(e)) return ''
   const b = (e.resBody && typeof e.resBody === 'object' ? e.resBody : {}) as { message?: unknown; error_code?: unknown }
   const msg = typeof b.message === 'string' ? b.message : ''
   const code = typeof b.error_code === 'string' ? b.error_code : ''
   if (e.status === null) return e.method === 'GET' ? 'Tidak terhubung' : 'Tidak terhubung; belum pasti terkirim'
   if (e.source === 'logbook') return `Logbook menolak${msg ? `: ${msg}` : ''}`
+  if (e.status === 401 && e.path.startsWith('/api/auth/login')) return 'NIK atau password salah'
   if (e.status === 401 || e.status === 403) return e.source === 'maganghub' ? 'Token MagangHub tidak berlaku' : 'Sesi Shelia berakhir'
   if (e.status === 429) {
     const wait = Object.entries(e.resHeaders).find(([k]) => k.toLowerCase() === 'retry-after')?.[1]

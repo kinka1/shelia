@@ -60,7 +60,9 @@ describe('Log API', () => {
     fireEvent.click(screen.getByRole('button', { name: /Verifikasi wajah/ }))
     await act(async () => { await loggedFetch('/api/y', { action: 'Baru' }) })
     expect(within(detail()).getByRole('heading', { name: 'Verifikasi wajah' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Baru/ })).toBeNull() // held back: nothing moves above the reader
     fireEvent.click(screen.getByRole('button', { name: '1 panggilan baru' }))
+    expect(screen.getByRole('button', { name: /^Baru/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /panggilan baru/ })).toBeNull()
   })
 

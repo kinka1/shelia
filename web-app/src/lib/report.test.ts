@@ -30,7 +30,19 @@ describe('masked copies', () => {
     const e: LogEntry = { id: 1, action: 'Masuk ke akun', source: 'shelia', method: 'POST', path: '/api/auth/login', title: 'Login', status: 401, ms: 312,
       at: Date.parse('2026-12-14T01:02:03Z'), reqHeaders: {}, reqBody: { username: '2024110012', password: HIDDEN }, resHeaders: {}, resBody: { message: 'Unauthorized' } }
     const t = reportText(e)
-    for (const s of ['Masuk ke akun', 'Login', '08.02.03', 'POST /api/auth/login', '401', '312 ms', 'Sesi Shelia berakhir', '••••0012']) expect(t).toContain(s)
+    for (const s of ['Masuk ke akun', 'Login', '08.02.03', 'POST /api/auth/login', '401', '312 ms', 'NIK atau password salah', '••••0012']) expect(t).toContain(s)
     expect(t).not.toContain('2024110012')
+  })
+
+  it('masks the real body shapes: the Logbook row name and FormData coordinates', () => {
+    expect(maskForCopy({ namaPeserta: 'Budi Santoso', userId: 'MH1', email: 'budi@x.com' })).toMatchObject({ namaPeserta: 'B. S.', email: 'b•••@x.com' })
+    expect(maskForCopy({ lat: '-7.308430344545027', lng: '112.785199930883' })).toEqual({ lat: '-7.31', lng: '112.79' })
+  })
+  it('masks the cause and the title lines of the report too', () => {
+    const e: LogEntry = { id: 2, action: 'Kirim logbook', source: 'logbook', method: 'POST', path: '/api/users/3201234567890123', title: '/api/users/3201234567890123', status: 200, ms: 5,
+      at: 0, reqHeaders: {}, reqBody: null, resHeaders: {}, resBody: { status: 'error', message: 'Email budi@x.com tidak terdaftar' } }
+    const t = reportText(e)
+    expect(t).not.toContain('budi@x.com')
+    expect(t).not.toContain('3201234567890123')
   })
 })

@@ -40,6 +40,7 @@ describe('pending calls', () => {
     expect(log()).toEqual([])
     act(() => undo())
     expect(log().map((e) => e.action).sort()).toEqual(['a', 'b'])
+    expect(log().find((e) => e.action === 'b')?.status).toBe(200) // it ended while cleared: undo brings the finished call
   })
 
   it('30 s without an answer is stale', () => {
@@ -77,5 +78,9 @@ describe('causeOf', () => {
     expect(causeOf(e({ status: 422, resBody: { message: 'Verifikasi wajah kedaluwarsa', error_code: 'ERR-HR-028' } }))).toBe('Verifikasi wajah kedaluwarsa · ERR-HR-028')
     expect(causeOf(e({ status: 404, resBody: { message: 'Tidak ada' } }))).toBe('Ditolak (404): Tidak ada')
     expect(causeOf(e({ status: 200 }))).toBe('')
+    expect(causeOf(e({ status: 401, method: 'POST', path: '/api/auth/login' }))).toBe('NIK atau password salah')
+    expect(causeOf(e({ status: 'pending', method: 'POST', at: 0 }), 31_000)).toBe('Tidak ada jawaban; belum pasti terkirim')
+    expect(causeOf(e({ status: 'pending', method: 'GET', at: 0 }), 31_000)).toBe('Tidak ada jawaban')
+    expect(causeOf(e({ status: 'pending', method: 'POST', at: 0 }), 5_000)).toBe('')
   })
 })

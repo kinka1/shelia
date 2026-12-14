@@ -1,4 +1,4 @@
-import { ChevronRight, CircleCheck, CircleX, LoaderCircle } from 'lucide-react'
+import { ChevronRight, CircleCheck, CircleHelp, CircleX, LoaderCircle } from 'lucide-react'
 import { causeOf, isBad, isStale, type ActionCard, type LogEntry } from '@/lib/apiLog'
 import { cn } from '@/lib/utils'
 
@@ -19,8 +19,9 @@ export function Pill({ e, now }: { e: LogEntry; now: number }) {
   )
 }
 
-function Icon({ c }: { c: ActionCard }) {
-  if (c.pending) return <LoaderCircle className="size-4 animate-spin text-muted-foreground" aria-hidden />
+function Icon({ c, now }: { c: ActionCard; now: number }) {
+  if (c.pending && c.entries.some((e) => e.status === 'pending' && !isStale(e, now))) return <LoaderCircle className="size-4 animate-spin text-muted-foreground" aria-hidden />
+  if (c.pending) return <CircleHelp className="size-4 text-warning-ink" aria-hidden /> // no answer after 30 s
   return c.bad ? <CircleX className="size-4 text-destructive-ink" aria-hidden /> : <CircleCheck className="size-4 text-success-ink" aria-hidden />
 }
 
@@ -38,7 +39,7 @@ export function LogList({ cards, open, onToggle, selectedId, onSelect, onlyBad, 
           <section key={c.key} className="rounded-lg border bg-card">
             <button type="button" aria-expanded={isOpen} onClick={() => onToggle(c.key)}
               className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm">
-              <Icon c={c} />
+              <Icon c={c} now={now} />
               <span className="flex-1 font-semibold">{c.action}</span>
               <span className="text-xs text-muted-foreground">{c.entries.length} panggilan · {dur(c.ms)} · {clock(c.at)}</span>
               <ChevronRight className={cn('size-4 text-muted-foreground transition-transform duration-fade', isOpen && 'rotate-90')} aria-hidden />
@@ -46,7 +47,7 @@ export function LogList({ cards, open, onToggle, selectedId, onSelect, onlyBad, 
             {isOpen && (
               <ul className="flex flex-col border-t">
                 {rows.map((e) => {
-                  const cause = causeOf(e)
+                  const cause = causeOf(e, now)
                   return (
                     <li key={e.id}>
                       <button type="button" data-testid="log-row" aria-current={e.id === selectedId ? true : undefined} onClick={() => onSelect(e.id)}

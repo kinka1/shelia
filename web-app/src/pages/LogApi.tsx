@@ -51,7 +51,8 @@ export default function LogApi() {
 
   const needle = q.trim().toLowerCase()
   const inSource = all.filter((e) => source === 'all' || e.source === source)
-  const shown = inSource.filter((e) => (!onlyBad || isBad(e)) && (!needle || hay(e).includes(needle)))
+  // After a manual pick, new calls wait behind the pill, so nothing moves above the reader; known calls still update.
+  const shown = inSource.filter((e) => (!manual || e.id <= seenId) && (!onlyBad || isBad(e)) && (!needle || hay(e).includes(needle)))
   const cards = groupActions(shown)
   // Open or folded is decided once per card (failed, running or newest at that moment) and then kept.
   cards.forEach((c, i) => { if (!openState.current.has(c.key)) openState.current.set(c.key, c.bad || c.pending || i === 0) })
