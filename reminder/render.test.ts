@@ -13,7 +13,7 @@ test('pulang table', () => {
     'Bagas       ✅     ⏳',
     'Rina        ⏳     –',
     'Dimas       –      ✅</pre>', '',
-    'Belum: Bagas (Log)'].join('\n'))
+    'Belum: Bagas (Log), Rina (Pulang)'].join('\n'))
 })
 
 test('masuk table has only Shelia people and the Shelia column', () => {
@@ -36,19 +36,20 @@ test('people on no platform are skipped', () => assert.ok(!renderTable('pulang',
 test('names are escaped and cut to 8', () => {
   const t = renderTable('pulang', '2026-11-18', [r('<b>&Panjangsekali', { maganghub: true })])
   assert.ok(t.includes('&lt;b&gt;&amp;Pan') && !t.includes('<b>&') && !t.includes('Panjangs'))
-  assert.equal(renderNudge('pulang', [r('<i>', { maganghub: true })]), 'Masih belum kirim log: &lt;i&gt;')
+  assert.equal(renderNudge('pulang', [r('<i>', { maganghub: true })]), 'Masih belum: &lt;i&gt; (kirim log)')
 })
 
 test('nudges', () => {
   assert.equal(renderNudge('masuk', rows), 'Masih belum absen masuk Shelia: Bagas, Rina')
-  assert.equal(renderNudge('pulang', rows), 'Masih belum kirim log: Bagas')
+  assert.equal(renderNudge('pulang', rows), 'Masih belum: Bagas (kirim log), Rina (absen pulang)')
   assert.equal(renderNudge('pulang', [r('A', { maganghub: true, log: true })]), null)
 })
 
 test('final', () => {
   assert.match(renderFinal('2026-11-18', rows), /^🏁 <b>Hasil hari ini<\/b> · Rabu 18 Nov\n/)
-  assert.match(renderFinal('2026-11-18', rows), /Tidak kirim log: Bagas$/)
-  assert.match(renderFinal('2026-11-18', [r('A', { maganghub: true, log: true })]), /Semua sudah kirim log ✅$/)
+  assert.match(renderFinal('2026-11-18', rows), /Belum lengkap: Bagas \(Log\), Rina \(Pulang\)$/)
+  assert.match(renderFinal('2026-11-18', [r('A', { maganghub: true, log: true })]), /Semua lengkap ✅$/)
+  assert.match(renderFinal('2026-11-18', [r('A', { shelia: true, pulang: true })]), /Semua lengkap ✅$/)
 })
 
 test('libur', () => assert.equal(renderLibur('2026-11-18'), '🏖️ <b>Libur hari ini</b> · Rabu 18 Nov'))

@@ -47,8 +47,8 @@ No runtime dependencies. Tests: `node --test "reminder/**/*.test.ts"` (Node 24+)
 |---|---|
 | 07:45 | Masuk table (edited live; ⏳ = not yet, ✅ = done) |
 | 07:55, 08:00 | Nudge: Shelia masuk not done |
-| 16:45 | Pulang table: Shelia pulang (info) + Log: MagangHub, plus the logbook for those who connected it (edited live) |
-| 17:30, 20:00, 22:00, 23:00 | Nudge: log not sent |
+| 16:45 | Pulang table: Shelia pulang + Log: MagangHub, plus the logbook for those who connected it (edited live) |
+| 17:30, 20:00, 22:00, 23:00 | Nudge: check-out or log not done, per person ("Bagas (absen pulang, kirim log)") |
 | 23:30 | Same nudge, silent |
 | 23:59:59 | Final result, silent; still-open ⏳ become ❌, in the live tables too |
 

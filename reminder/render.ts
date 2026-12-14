@@ -29,28 +29,34 @@ function grid(slot: Slot, rows: Row[], ended: boolean): string {
   return `<pre>${lines.map((l) => l.trimEnd()).join('\n')}</pre>`
 }
 
-// Only the items that get nudges count as "belum": Shelia masuk in the morning, the MagangHub log later.
-const missing = (slot: Slot, rows: Row[]) => slot === 'masuk' ? rows.filter((r) => r.shelia && !r.masuk) : rows.filter((r) => r.maganghub && !r.log)
+// What is still open per person: Shelia masuk in the morning; Shelia pulang and the log (MagangHub, plus the
+// Logbook for those who use it) in the afternoon.
+const open = (slot: Slot, r: Row): ('masuk' | 'pulang' | 'log')[] => slot === 'masuk'
+  ? (r.shelia && !r.masuk ? ['masuk'] : [])
+  : [...(r.shelia && !r.pulang ? ['pulang' as const] : []), ...(r.maganghub && !r.log ? ['log' as const] : [])]
+const missing = (slot: Slot, rows: Row[]) => rows.filter((r) => open(slot, r).length)
+const COL = { masuk: 'Shelia', pulang: 'Pulang', log: 'Log' }
+const VERB = { masuk: 'absen masuk', pulang: 'absen pulang', log: 'kirim log' }
+const who = (slot: Slot, m: Row[], words: Record<string, string>) => m.map((r) => `${short(r.name)} (${open(slot, r).map((k) => words[k]).join(', ')})`).join(', ')
 
 export function renderTable(slot: Slot, date: string, rows: Row[], o: { ended?: boolean } = {}): string {
   const t = tracked(slot, rows)
   const m = missing(slot, t)
   const title = slot === 'masuk' ? `⏰ <b>Absen masuk</b> · ${dayLabel(date)} · 07:45` : `⏰ <b>Absen pulang</b> · ${dayLabel(date)} · 16:45`
-  const tail = m.length ? `Belum: ${m.map((r) => `${short(r.name)} (${slot === 'masuk' ? 'Shelia' : 'Log'})`).join(', ')}` : 'Semua sudah ✅'
+  const tail = m.length ? `Belum: ${who(slot, m, COL)}` : 'Semua sudah ✅'
   return [title, '', grid(slot, t, !!o.ended), '', tail].join('\n')
 }
 
 export function renderNudge(slot: Slot, rows: Row[]): string | null {
   const m = missing(slot, rows)
   if (!m.length) return null
-  const what = slot === 'masuk' ? 'absen masuk Shelia' : 'kirim log'
-  return `Masih belum ${what}: ${m.map((r) => short(r.name)).join(', ')}`
+  return slot === 'masuk' ? `Masih belum absen masuk Shelia: ${m.map((r) => short(r.name)).join(', ')}` : `Masih belum: ${who(slot, m, VERB)}`
 }
 
 export function renderFinal(date: string, rows: Row[]): string {
   const t = tracked('pulang', rows)
   const m = missing('pulang', t)
-  const tail = m.length ? `Tidak kirim log: ${m.map((r) => short(r.name)).join(', ')}` : 'Semua sudah kirim log ✅'
+  const tail = m.length ? `Belum lengkap: ${who('pulang', m, COL)}` : 'Semua lengkap ✅'
   return [`🏁 <b>Hasil hari ini</b> · ${dayLabel(date)}`, '', grid('pulang', t, true), '', tail].join('\n')
 }
 

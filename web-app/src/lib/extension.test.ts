@@ -68,7 +68,8 @@ describe('useExtension', () => {
 describe('remindSchedule (shift → reminder events)', () => {
   it('check-in closes and check-out opens, as HH:MM; unusable shift → null', () => {
     expect(remindSchedule({ check_in_start: '07:30:00', check_in_end: '08:00:00', check_out_start: '17:00:00', check_out_end: '18:00:00' }))
-      .toEqual({ masuk: '08:00', pulang: '17:00' })
+      .toEqual({ masuk: '08:00', pulang: '17:00', tutup: '18:00' })
+    expect(remindSchedule({ check_in_end: '08:00:00', check_out_start: '17:00:00' })).toEqual({ masuk: '08:00', pulang: '17:00' })
     expect(remindSchedule({ check_in_end: '8' })).toBeNull()
     expect(remindSchedule(undefined)).toBeNull()
   })

@@ -70,14 +70,14 @@ test('23:30 nudge is silent; nudges stop once everyone sent the log', async () =
   const s = setup(); const r = s.mk()
   s.store.patchPerson('a@x.id', { maganghub: true })
   s.set(at('23:30:00')); await r.tick()
-  const n = s.sent.find((m) => m.html.startsWith('Masih belum kirim log'))!
+  const n = s.sent.find((m) => m.html.startsWith('Masih belum: '))!
   assert.equal(n.silent, true)
   s.store.markDone('a@x.id', WED, { log: true })
   const before = s.sent.length
   s.set(at('23:59:59')); await r.tick()
   const fin = s.sent.slice(before)
   assert.equal(fin.length, 1)
-  assert.match(fin[0].html, /Hasil hari ini[\s\S]*Semua sudah kirim log ✅$/)
+  assert.match(fin[0].html, /Hasil hari ini[\s\S]*Semua lengkap ✅$/)
   assert.equal(fin[0].silent, true)
 })
 
