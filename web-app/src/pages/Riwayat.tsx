@@ -140,10 +140,12 @@ export default function Riwayat() {
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h1 className="text-xl font-semibold tracking-[-0.02em]">Riwayat</h1>
         <span className="flex-1" />
+        <div className="flex items-center gap-2 max-md:w-full">
         <Button variant="outline" size="icon" className="max-md:size-11" aria-label="Bulan sebelumnya" onClick={() => goMonth(shiftMonth(period, -1))}><ChevronLeft aria-hidden /></Button>
-        <span className="min-w-36 text-center text-base font-semibold" aria-live="polite">{title}</span>
+        <span className="min-w-36 text-center text-base font-semibold max-md:flex-1" aria-live="polite">{title}</span>
         <Button variant="outline" size="icon" className="max-md:size-11" aria-label="Bulan berikutnya" disabled={period >= current} onClick={() => goMonth(shiftMonth(period, 1))}><ChevronRight aria-hidden /></Button>
         <Button variant="outline" disabled={period === current} onClick={() => goMonth(current)}>Bulan ini</Button>
+        </div>
       </div>
 
       <p className="text-base font-semibold">{ready ? `${c.lengkap} dari ${c.workDays} hari kerja lengkap` : `Memuat ${title}…`}</p>
@@ -245,7 +247,7 @@ function DayCell({ d, loading, selected, today, phone, dim, refFn, onPick, onKey
         <span className={cn('grid size-6 place-items-center rounded-full text-xs font-semibold tabular-nums transition-colors duration-fade', selected && 'bg-primary text-primary-foreground animate-in zoom-in-75 duration-state ease-spring')}>{Number(d.date.slice(8))}</span>
         {!loading && <I.icon className={cn('size-3.5', I.ink)} aria-hidden />}
       </span>
-      {!phone && !loading && d.word && <span className="truncate text-xs text-muted-foreground">{d.word}</span>}
+      {!phone && !loading && d.word && !(weekday(d.date) >= 5 && !d.word.startsWith('Libur')) && <span className="truncate text-xs text-muted-foreground" title={d.word}>{d.word}</span>}
       <span className="mt-auto flex gap-0.5" aria-hidden>
         {marks.map(([k, m]) => <span key={k} style={{ transitionDelay: `${Math.min(Number(d.date.slice(8)) * 12, 400)}ms` }}
           className={cn('h-1 flex-1 rounded-full transition-colors duration-enter ease-out', loading ? 'animate-pulse bg-muted' : d.kind === 'later' ? 'bg-border' : MARK[m])} />)}

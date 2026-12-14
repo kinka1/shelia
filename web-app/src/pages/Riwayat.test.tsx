@@ -133,6 +133,12 @@ describe('Riwayat', () => {
     expect(screen.getAllByRole('link', { name: 'Buka Hari ini' })[0]).toHaveAttribute('href', '/')
   })
 
+  it('weekend cells carry no day name (the column says it); holidays keep theirs', async () => {
+    stub(); ui()
+    await screen.findByText(/hari kerja lengkap/)
+    expect(cell(7)).not.toHaveTextContent('Sabtu')
+  })
+
   it('no dashes in the copy', async () => {
     stub(); ui()
     await screen.findByText(/hari kerja lengkap/)
