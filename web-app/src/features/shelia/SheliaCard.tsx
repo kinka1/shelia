@@ -32,7 +32,7 @@ function Note({ tone, children }: { tone: 'warning' | 'destructive' | 'info'; ch
   )
 }
 
-export function SheliaCard({ today, shifts, loading, reload, error, offline = false }: ReturnType<typeof useToday> & { offline?: boolean }) {
+export function SheliaCard({ today, shifts, loading, reload, error, offline = false, visible = true }: ReturnType<typeof useToday> & { offline?: boolean; visible?: boolean }) {
   const [shiftId, setShiftId] = useState('')
   const [reason, setReason] = useState('')
   const [photo, setPhoto] = useState<Blob | null>(null)
@@ -152,6 +152,7 @@ export function SheliaCard({ today, shifts, loading, reload, error, offline = fa
       )}
       <div className="space-y-3">
         {error && <Note tone="destructive">{error}</Note>}
+        {error && !today && <Button type="button" variant="outline" size="sm" disabled={loading} onClick={() => void reload()}>Coba lagi</Button>}
         {loading && !today && <Skeleton className="h-40 w-full" />}
         {today && (
           <>
@@ -183,7 +184,8 @@ export function SheliaCard({ today, shifts, loading, reload, error, offline = fa
                     </Select>
                   </div>
                 )}
-                {faceOn && <CameraCapture photo={photo} onPhoto={setPhoto} onError={setFormError} />}
+                {/* Only while the panel shows: a hidden panel must never keep the camera on. */}
+                {faceOn && visible && <CameraCapture photo={photo} onPhoto={setPhoto} onError={setFormError} />}
                 {today.required_note && (
                   <div className="space-y-1">
                     <Label htmlFor="reason" className="text-xs font-semibold text-muted-foreground">Alasan</Label>

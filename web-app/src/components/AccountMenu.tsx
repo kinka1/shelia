@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import {
   DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup,
@@ -25,6 +25,13 @@ export function AccountMenu({ remind }: { remind: ReturnType<typeof useRemindMe>
   const { token, employee, logout } = useSession()
   const { theme } = useTheme()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
+  // Already on Hari ini: the page hears the request directly (it reads ?do= only when it opens).
+  const connect = (to: string) => {
+    const d = new URLSearchParams(to.split('?')[1]).get('do')
+    if (pathname === '/' && d) window.dispatchEvent(new CustomEvent('phoenix:do', { detail: d }))
+    else navigate(to)
+  }
   const [, reread] = useState(0) // the MagangHub and Logbook states live in storage: read again on open
   const me = remind.me
   const name = employee?.full_name || me?.name || 'Karyawan'
@@ -60,7 +67,7 @@ export function AccountMenu({ remind }: { remind: ReturnType<typeof useRemindMe>
             <span className="flex-1 text-xs text-muted-foreground">{c.state}</span>
             {c.on
               ? <DropdownMenuItem className="h-7 px-2 text-xs" aria-label={`Keluar dari ${c.name}`} onSelect={c.signOut}>Keluar</DropdownMenuItem>
-              : <DropdownMenuItem className="h-7 px-2 text-xs text-primary-ink" aria-label={`Hubungkan ${c.name}`} onSelect={() => navigate(c.connect)}>Hubungkan</DropdownMenuItem>}
+              : <DropdownMenuItem className="h-7 px-2 text-xs text-primary-ink" aria-label={`Hubungkan ${c.name}`} onSelect={() => connect(c.connect)}>Hubungkan</DropdownMenuItem>}
           </div>
         ))}
         {me && (

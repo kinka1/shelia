@@ -90,6 +90,15 @@ describe('Hari ini', () => {
     expect(document.activeElement).toBe(field)
   })
 
+  it('the live region announces only the duty that changed, with the progress, and nothing on load', () => {
+    st.today = inNow
+    ui()
+    const live = document.querySelector('[aria-live="polite"].sr-only')!
+    expect(live.textContent).toBe('')
+    act(() => st.report.sent('13:05'))
+    expect(live.textContent).toBe('Log harian: Terkirim 13.05. 2 dari 3 selesai.')
+  })
+
   it('publishes the open count to the shell, and nothing on a rest day', () => {
     const { unmount } = ui()
     expect(screen.getByLabelText('open')).toHaveTextContent('3')

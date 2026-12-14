@@ -81,9 +81,11 @@ function AbsenDay({ date }: { date: string }) {
   useEffect(() => { if (status) void extRemind({ status: JSON.parse(status) }) }, [status])
   useRemindReport({ date, sheliaToken: token, sheliaName: employee?.full_name, sheliaToday: shelia.today, mhConnected, log })
 
-  const day = dayModel({ date, now, holiday: !!me?.holiday, shelia: { loggedIn: !!token, today: shelia.today }, mh: { connected: mhConnected, sentAt: sentAt?.replace(':', '.') ?? null }, lb })
+  const day = dayModel({ date, now, holiday: !!me?.holiday, shelia: { loggedIn: !!token, today: shelia.today, failed: !!shelia.error && !shelia.today }, mh: { connected: mhConnected, sentAt: sentAt?.replace(':', '.') ?? null }, lb })
   // No badge on a weekend or holiday, and none until today's status has loaded.
-  usePublishDayOpen(day.ready && !(day.rest && day.rest.kind !== 'leave') ? day.open : null)
+  usePublishDayOpen(day.ready && !(day.rest && day.rest.kind !== 'leave') ? day.open : null, date)
+  // Settled: Shelia loaded, MagangHub answered, Logbook not checking. Before that, changes are only the page loading.
+  const settled = day.ready && mhKnown && !lb.checking
 
   // The rail footer: the next Chrome reminder from the shift times Phoenix already sends to the extension.
   const ext = useExtension()
@@ -91,10 +93,9 @@ function AbsenDay({ date }: { date: string }) {
   const shiftMs = (hms: unknown) => (typeof hms === 'string' && /^\d\d:\d\d/.test(hms) ? Date.parse(`${date}T${hms.slice(0, 5)}:00+07:00`) : null)
   const endMs = (v: unknown) => (typeof v === 'string' ? Date.parse(/(Z|[+-]\d\d:?\d\d)$/.test(v) ? v : `${v.replace(' ', 'T')}+07:00`) : null)
   const next = nextReminder({ masukEnd: shiftMs(shelia.shifts[0]?.check_in_end), pulangAt: day.checkOutAt, tutupAt: endMs(last?.shift?.check_out_end_at) }, day, now)
-  usePublishReminder(day.ready ? reminderLine({ ext: !!ext.version, telegram: !!me, day, next }) : null)
+  usePublishReminder(day.ready ? reminderLine({ ext: !!ext.version, telegram: !!me, day, next }) : null, date)
 
   // The completion peak: once, when the last duty finishes while the page is open; never on a reload of a finished day.
-  const settled = day.ready && mhKnown && !lb.checking
   const seen = useRef<Panel | null>(null)
   const [peak, setPeak] = useState(false)
   useEffect(() => {
@@ -138,10 +139,7 @@ function AbsenDay({ date }: { date: string }) {
     const q = new URLSearchParams(window.location.search)
     deep.current = q.get('do') ?? (q.get('generate') ? 'log' : '')
   }
-  useEffect(() => {
-    const d = deep.current
-    if (!d || !day.ready) return
-    deep.current = ''
+  const openDeep = (d: string) => {
     const q = new URLSearchParams(window.location.search)
     if (q.has('do')) { q.delete('do'); window.history.replaceState(window.history.state, '', window.location.pathname + (q.size ? `?${q}` : '') + window.location.hash) }
     const duty = day.duties.find((x) => x.key === d)
@@ -155,10 +153,37 @@ function AbsenDay({ date }: { date: string }) {
     const p = panelOf(duty.key, day)
     flushSync(() => setPicked(p))
     document.querySelector<HTMLElement>(`[data-panel="${p}"] ${p === 'log' ? 'textarea' : 'button:not(:disabled)'}`)?.focus()
+  }
+  useEffect(() => {
+    const d = deep.current
+    if (!d || !day.ready) return
+    deep.current = ''
+    openDeep(d)
   }, [day.ready]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The account menu's Hubungkan while this page is open.
+  const openDeepRef = useRef(openDeep)
+  openDeepRef.current = openDeep
+  useEffect(() => {
+    const h = (e: Event) => openDeepRef.current(String((e as CustomEvent).detail))
+    window.addEventListener('phoenix:do', h)
+    return () => window.removeEventListener('phoenix:do', h)
+  }, [])
 
-  // One polite sentence when a duty changes, for screen readers.
-  const said = day.duties.map((d) => `${d.label} ${d.detail}`).join('. ')
+  // One polite sentence per change, for screen readers: the duty that changed and the progress. Nothing on load.
+  const lastDuties = useRef<Record<string, string> | null>(null)
+  const [said, setSaid] = useState('')
+  const dutyKey = day.duties.map((d) => `${d.key}=${d.state}:${d.detail}`).join('|')
+  useEffect(() => {
+    if (!settled) return
+    const now = Object.fromEntries(day.duties.map((d) => [d.key, `${d.state}:${d.detail}`]))
+    const before = lastDuties.current
+    lastDuties.current = now
+    if (!before) return
+    const changed = day.duties.filter((d) => before[d.key] !== now[d.key])
+    if (!changed.length) return
+    const counted = day.duties.filter((d) => d.state !== 'rest')
+    setSaid(`${changed.map((d) => `${d.label}: ${d.detail}`).join('. ')}. ${counted.filter((d) => d.state === 'done').length} dari ${counted.length} selesai.`)
+  }, [dutyKey, settled]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="flex flex-col gap-5">
@@ -172,14 +197,14 @@ function AbsenDay({ date }: { date: string }) {
         <div className="rounded-lg border bg-card p-2"><Timeline day={day} onPick={pick} /></div>
         <PanelHost show={shown} refreshing={refreshing} panels={{
           login: <LoginPage />,
-          shelia: token ? <SheliaCard {...shelia} offline={!online} /> : null,
+          shelia: token ? <SheliaCard {...shelia} offline={!online} visible={shown === 'shelia'} /> : null,
           log: <MagangHubCard onSentAt={onSentAt} onConnected={setMhConnected} onLogbook={setLb} visible={shown === 'log'} reloadKey={reloadKey} offline={!online} />,
           wait: day.checkOutAt ? <WaitPanel since={day.checkInAt} at={day.checkOutAt} now={now} /> : null,
           done: <DonePanel duties={day.duties} peak={peak} />,
           rest: <RestPanel rest={day.rest} date={date} />,
         }} />
       </div>
-      <p className="sr-only" aria-live="polite">{day.ready ? `${said}.` : ''}</p>
+      <p className="sr-only" aria-live="polite">{said}</p>
     </div>
   )
 }

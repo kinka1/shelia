@@ -86,6 +86,17 @@ describe('AccountMenu', () => {
     expect(await screen.findByRole('heading', { level: 1, name: /Hari ini|Status absen hari ini/ })).toBeInTheDocument()
   })
 
+  it('Hubungkan Logbook while already on Hari ini opens the log panel too', async () => {
+    saveSession('t', { full_name: 'Budi' })
+    localStorage.setItem('maganghub.token', JWT)
+    vi.stubGlobal('fetch', vi.fn(async (u: string) => new Response(JSON.stringify(String(u).includes('/user/today') ? { data: { next_action: 'check_in', status: 'not_checked_in', sessions: [] } } : { data: [], total: 0 }))))
+    stubExt((m) => (m.type === 'hello' ? { ok: true, version: '1.2.7' } : null))
+    ui('/')
+    await screen.findByRole('heading', { name: 'Absen masuk' })
+    fireEvent.click(within(await openMenu()).getByRole('menuitem', { name: 'Hubungkan Logbook' }))
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Log harian' })).toBeVisible())
+  })
+
   it('Tema is a radio group Sistem, Terang, Gelap', async () => {
     saveSession('t', { full_name: 'Budi' })
     stubFetch(); stubExt(() => null)

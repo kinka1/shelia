@@ -77,6 +77,13 @@ describe('dayModel', () => {
     expect(panelOf('pulang', d)).toBe('login')
   })
 
+  it('logged in, today not loaded: Shelia rows say so instead of guessing', () => {
+    const loading = dayModel(input({ shelia: { loggedIn: true, today: null } }))
+    expect(loading.duties.filter((x) => x.key === 'masuk' || x.key === 'pulang').map((x) => [x.state, x.detail])).toEqual([['later', 'Memuat…'], ['later', 'Memuat…']])
+    const failed = dayModel(input({ shelia: { loggedIn: true, today: null, failed: true } }))
+    expect(failed.duties.find((x) => x.key === 'masuk')).toMatchObject({ state: 'problem', detail: 'Status belum dimuat' })
+  })
+
   it('logged in but not loaded yet: not ready', () => {
     expect(dayModel(input({ shelia: { loggedIn: true, today: null } })).ready).toBe(false)
   })

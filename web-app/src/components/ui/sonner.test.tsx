@@ -16,7 +16,7 @@ const realMatchMedia = window.matchMedia
 afterEach(() => { window.matchMedia = realMatchMedia })
 
 it('on a phone, toasts sit at the top, clear of the action buttons at the end of a card', async () => {
-  window.matchMedia = ((q: string) => ({ matches: q === '(max-width: 600px)', addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+  window.matchMedia = ((q: string) => ({ matches: q === '(max-width: 767px)', addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
   render(<Toaster />)
   act(() => { toast('b') })
   const host = (await screen.findByText('b')).closest('[data-sonner-toaster]')!

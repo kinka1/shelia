@@ -43,6 +43,13 @@ describe('AppShell', () => {
     expect(within(screen.getByRole('navigation', { name: 'Menu utama' })).getByText('Pengingat aktif · Berikutnya 17.00, absen pulang.')).toBeInTheDocument()
   })
 
+  it('a count published for another day (a tab open past midnight) shows no badge', () => {
+    const Old = () => { usePublishDayOpen(3, '2020-01-01'); return <h1>Riwayat</h1> }
+    render(<MemoryRouter initialEntries={['/riwayat']}><SessionProvider><AppShell><Old /></AppShell></SessionProvider></MemoryRouter>)
+    expect(screen.queryByLabelText(/tugas terbuka/)).toBeNull()
+    expect(document.title).toBe('Riwayat · Phoenix')
+  })
+
   it('the tab title carries the open count', () => {
     const { unmount } = shell(2)
     expect(document.title).toBe('(2) Riwayat · Phoenix')
@@ -230,6 +237,19 @@ describe('AppShell', () => {
     expect(await screen.findByText(/Check-out mulai/)).toBeInTheDocument()
     expect(screen.getByText(/Menunggu pemeriksaan HR/)).toBeInTheDocument()
     expect(screen.queryByText(/Sesi 1/)).toBeNull()
+  })
+
+  it('a failed first Shelia load offers Coba lagi, and the timeline says the status is not loaded', async () => {
+    saveSession('t', { full_name: 'Budi' })
+    let fail = true
+    vi.stubGlobal('fetch', vi.fn(async (u: string) => String(u).includes('/attendance-integration/user/today') && fail
+      ? new Response('{}', { status: 500 }) : new Response(JSON.stringify({ data: { next_action: 'check_in', status: 'not_checked_in', sessions: [] } }))))
+    render(<MemoryRouter initialEntries={['/']}><SessionProvider><App /></SessionProvider></MemoryRouter>)
+    const retry = await screen.findByRole('button', { name: 'Coba lagi' })
+    expect(within(screen.getByRole('list', { name: 'Tugas hari ini' })).getAllByText('Status belum dimuat').length).toBeGreaterThan(0)
+    fail = false
+    fireEvent.click(retry)
+    expect(await within(screen.getByRole('list', { name: 'Tugas hari ini' })).findByText('Belum masuk')).toBeInTheDocument()
   })
 
   it('the Shelia panel has no Muat ulang status button and is never greyed out', async () => {

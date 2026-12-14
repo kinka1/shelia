@@ -10,7 +10,7 @@ export type Duty = { key: DutyKey; label: string; state: DutyState; detail: stri
 export type Panel = 'login' | 'shelia' | 'log' | 'wait' | 'done' | 'rest'
 export type DayInput = {
   date: string; now: number; holiday: boolean
-  shelia: { loggedIn: boolean; today: any | null }
+  shelia: { loggedIn: boolean; today: any | null; failed?: boolean }
   mh: { connected: boolean; sentAt: string | null }
   lb: { connected: boolean; sent: boolean; error: boolean }
 }
@@ -54,11 +54,16 @@ export function dayModel(i: DayInput): Day {
   const restDuty = (d: Duty): Duty => (offDay && d.state !== 'done' ? { ...d, state: 'rest', detail: 'Tidak perlu hari ini' } : d)
   const leaveText = `${rest?.label}, tercatat di Shelia`
 
+  // Logged in but today not loaded: say so, never guess "Belum masuk" for someone who may be checked in.
+  const unknown: Pick<Duty, 'state' | 'detail'> | null = i.shelia.loggedIn && !t
+    ? (i.shelia.failed ? { state: 'problem', detail: 'Status belum dimuat' } : { state: 'later', detail: 'Memuat…' }) : null
   const masuk: Duty = !i.shelia.loggedIn ? { key: 'masuk', label: 'Masuk', state: 'problem', detail: 'Perlu login' }
+    : unknown ? { key: 'masuk', label: 'Masuk', ...unknown }
     : masukDone ? { key: 'masuk', label: 'Masuk', state: 'done', detail: `Masuk ${dot(last?.check_in_time, last?.work_date)}` }
     : leave ? { key: 'masuk', label: 'Masuk', state: 'rest', detail: leaveText }
     : { key: 'masuk', label: 'Masuk', state: 'open', detail: 'Belum masuk' }
   const pulang: Duty = !i.shelia.loggedIn ? { key: 'pulang', label: 'Pulang', state: 'problem', detail: 'Perlu login' }
+    : unknown ? { key: 'pulang', label: 'Pulang', ...unknown }
     : pulangDone ? { key: 'pulang', label: 'Pulang', state: 'done', detail: `Pulang ${dot(last?.check_out_time, last?.work_date)}` }
     : leave ? { key: 'pulang', label: 'Pulang', state: 'rest', detail: leaveText }
     : !masukDone ? { key: 'pulang', label: 'Pulang', state: 'later', detail: 'Setelah masuk' }
@@ -77,6 +82,7 @@ export function dayModel(i: DayInput): Day {
   let next: Panel, current: DutyKey | null
   if (offDay) [next, current] = ['rest', null]
   else if (!i.shelia.loggedIn) [next, current] = ['login', 'masuk']
+  else if (unknown) [next, current] = ['shelia', 'masuk'] // the Shelia panel shows the loading or the error with Coba lagi
   else if (isOpen(d('masuk'))) [next, current] = ['shelia', 'masuk']
   else if (isOpen(d('log'))) [next, current] = ['log', 'log']
   else if (logbook && isOpen(d('logbook'))) [next, current] = ['log', 'logbook']
