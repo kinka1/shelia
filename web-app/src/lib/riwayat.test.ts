@@ -126,3 +126,21 @@ describe('MagangHub half of each day', () => {
     expect(monthCounts(days, '2026-11-17')).toMatchObject({ logs: 4, disetujui: 1, ditolak: 1 })
   })
 })
+
+describe('holidays and leave are neutral', () => {
+  const leave: SheliaRow[] = [{ attendance_date: '2026-12-10 00:00:00', status: 'annual_leave' }, { attendance_date: '2026-12-11 00:00:00', status: 'sick' }]
+  const days = monthDays('2026-12', leave, [], '2026-12-31')
+  const day = (n: number) => days[n - 1]
+  it('a public holiday or cuti bersama is Libur, with no "Belum dikirim"', () => {
+    expect(day(25)).toMatchObject({ bucket: 'libur', mh: null }) // Natal
+    expect(day(24)).toMatchObject({ bucket: 'libur', mh: null }) // Cuti Bersama Natal
+    expect(day(23)).toMatchObject({ bucket: 'kosong', mh: 'belum_kirim' })
+  })
+  it('a cuti or izin day expects no MagangHub log', () => {
+    expect(day(10)).toMatchObject({ bucket: 'cuti', mh: null })
+    expect(day(11)).toMatchObject({ bucket: 'izin', mh: null })
+  })
+  it('work days leave out holidays and leave: 23 weekdays minus 24, 25, 10 and 11', () => {
+    expect(monthCounts(days, '2026-12-31').workDays).toBe(19)
+  })
+})

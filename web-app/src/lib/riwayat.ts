@@ -1,3 +1,4 @@
+import { holidayName } from './holidays'
 // Riwayat: one month of Shelia attendance and MagangHub logs, day by day.
 // Status groups are the admin panel's (admin-panel/src/pages/attendance/attendanceRecord.ts),
 // so a day reads the same here as on the admin dashboard.
@@ -58,6 +59,8 @@ const mhBucketOf = (status?: string): MhBucket =>
 export type CalDay = { date: string; bucket: Bucket; mh: MhBucket | null; sessions: SheliaRow[]; log: MhLog | null }
 
 const pad = (n: number) => String(n).padStart(2, '0')
+/** No duty is expected: a weekend or public holiday, or a cuti/izin day. A MagangHub log is not "missing" there. */
+const restDay = (date: string, bucket: Bucket) => weekday(date) >= 5 || !!holidayName(date) || bucket === 'cuti' || bucket === 'izin'
 /** 0 = Monday … 6 = Sunday, from the date parts (no time zone involved). */
 export const weekday = (date: string) => {
   const [y, m, d] = date.split('-').map(Number)
@@ -75,21 +78,21 @@ export function monthDays(period: string, rows: SheliaRow[], logs: MhLog[], toda
     if (sessions.length) {
       const found = sessions.map((r) => bucketOf(r.status, r.check_in?.status))
       bucket = RANK.find((b) => found.includes(b))!
-    } else if (weekday(date) >= 5) bucket = 'libur' // weekends without a row, as the admin calendar draws them
+    } else if (weekday(date) >= 5 || holidayName(date)) bucket = 'libur' // weekends and public holidays without a row
     else if (date > today) bucket = 'nanti'
     else if (date === today) bucket = 'belum'
     else bucket = 'kosong'
-    const mh = log ? mhBucketOf(log.status) : weekday(date) < 5 && date <= today ? 'belum_kirim' : null
+    const mh = log ? mhBucketOf(log.status) : !restDay(date, bucket) && date <= today ? 'belum_kirim' : null
     return { date, bucket, mh, sessions, log }
   })
 }
 
-/** Work days are Monday–Friday up to today; Hadir includes Terlambat and Dinas (as in the admin panel). */
+/** Work days are Monday–Friday up to today, without public holidays and cuti/izin days; Hadir includes Terlambat and Dinas. */
 export function monthCounts(days: CalDay[], today: string) {
   const has = (b: Bucket) => days.filter((d) => d.bucket === b).length
   return {
     hadir: has('hadir') + has('terlambat') + has('dinas'),
-    workDays: days.filter((d) => d.date <= today && weekday(d.date) < 5).length,
+    workDays: days.filter((d) => d.date <= today && !restDay(d.date, d.bucket)).length,
     terlambat: has('terlambat'),
     tidakHadir: has('tidak_hadir'),
     logs: days.filter((d) => d.log).length,
