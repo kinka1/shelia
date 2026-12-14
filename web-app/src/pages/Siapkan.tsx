@@ -24,6 +24,15 @@ const LOOK: Record<Step['state'], { icon: LucideIcon; chip: string; ink: string 
 }
 
 function StepList({ steps, current, at, onPick }: { steps: Step[]; current: StepKey | null; at: Partial<Record<StepKey, number>>; onPick: (k: StepKey) => void }) {
+  // A step that turns done while the page is open pops its dot once; one done on load stays still.
+  const seen = useRef<Partial<Record<StepKey, Step['state']>>>({})
+  const ticked = useRef(new Set<StepKey>())
+  for (const s of steps) {
+    const before = seen.current[s.key]
+    if (before && before !== 'done' && s.state === 'done') ticked.current.add(s.key)
+    if (s.state !== 'done') ticked.current.delete(s.key)
+    seen.current[s.key] = s.state
+  }
   return (
     <ol aria-label="Langkah siapkan" className="flex flex-col gap-1">
       {steps.map((s) => {
@@ -32,9 +41,10 @@ function StepList({ steps, current, at, onPick }: { steps: Step[]; current: Step
         return (
           <li key={s.key}>
             <button type="button" onClick={() => onPick(s.key)} aria-current={current === s.key ? 'step' : undefined}
+              {...(ticked.current.has(s.key) && { 'data-tick': '' })}
               className={cn('flex w-full items-center gap-3 rounded-md px-3 py-2 text-left transition-colors duration-state hover:bg-muted',
                 current === s.key && 'bg-primary/5 ring-1 ring-inset ring-primary/30')}>
-              <span className={cn('grid size-8 shrink-0 place-items-center rounded-md', l.chip)}><l.icon className={cn('size-4', l.ink)} aria-hidden /></span>
+              <span className={cn('grid size-8 shrink-0 place-items-center rounded-md transition-colors duration-state', l.chip, ticked.current.has(s.key) && 'animate-in zoom-in-50 duration-enter ease-spring')}><l.icon className={cn('size-4', l.ink)} aria-hidden /></span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2">
                   <span data-label className="text-sm font-semibold">{s.label}</span>

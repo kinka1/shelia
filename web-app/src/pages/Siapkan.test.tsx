@@ -65,6 +65,8 @@ describe('Siapkan Phoenix', () => {
     fireEvent.change(screen.getByLabelText('PIN'), { target: { value: '012345' } })
     await waitFor(() => expect(row(/Logbook/)).toHaveTextContent('Terhubung'))
     expect(localStorage.getItem('logbook.auth')).not.toBeNull()
+    expect(row(/Logbook/)).toHaveAttribute('data-tick') // a step that turns done pops its dot once
+    expect(row(/Masuk ke Shelia/)).not.toHaveAttribute('data-tick') // done on load: still
   })
 
   it('Saya tidak pakai Logbook marks the step as not used', async () => {
