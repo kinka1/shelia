@@ -12,6 +12,9 @@ interface Session {
   expiredMessage: string
   /** null while /me/access is still being asked. */
   superadmin: boolean | null
+  /** /me/access could not be asked (network or server error): unknown, not "not an admin". */
+  accessFailed: boolean
+  retryAccess: () => void
 }
 
 const Ctx = createContext<Session | null>(null)
@@ -27,17 +30,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [employee, setEmployee] = useState(getEmployee)
   const [expiredMessage, setExpired] = useState('')
   const [rbacAdmin, setRbacAdmin] = useState<boolean | null>(null)
+  const [accessFailed, setAccessFailed] = useState(false)
+  const [accessTry, setAccessTry] = useState(0)
 
   // Superadmin may come from the RBAC roles table only (role_name then reads e.g. "Administrator").
   useEffect(() => {
     if (!token || isSuperadmin(employee)) return
     let live = true
-    setRbacAdmin(null)
+    setRbacAdmin(null); setAccessFailed(false)
     sheliaApi<{ data?: { roles?: unknown } }>('/me/access?platform=web', { action: 'Cek akses' })
       .then((b) => live && setRbacAdmin(Array.isArray(b.data?.roles) && b.data.roles.includes('Superadmin')))
-      .catch(() => live && setRbacAdmin(false))
+      .catch(() => { if (live) { setRbacAdmin(false); setAccessFailed(true) } })
     return () => { live = false }
-  }, [token, employee])
+  }, [token, employee, accessTry])
+  const retryAccess = useCallback(() => setAccessTry((n) => n + 1), [])
   const superadmin = !token ? false : isSuperadmin(employee) ? true : rbacAdmin
 
   useEffect(
@@ -74,8 +80,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo(
-    () => ({ token, employee, login, logout, expiredMessage, superadmin }),
-    [token, employee, login, logout, expiredMessage, superadmin],
+    () => ({ token, employee, login, logout, expiredMessage, superadmin, accessFailed, retryAccess }),
+    [token, employee, login, logout, expiredMessage, superadmin, accessFailed, retryAccess],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

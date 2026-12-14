@@ -26,21 +26,38 @@ export function toWib(s: string | null | undefined): string | null {
   return s.replace('T', ' ').slice(0, 16)
 }
 
-export async function listAttendance(date: string, search: string): Promise<AdminRow[]> {
+const PER_PAGE = 100
+const toRow = (r: any): AdminRow => ({
+  id: String(r.id),
+  date: String(r.attendance_date ?? '').slice(0, 10),
+  name: r.employee?.full_name ?? '–',
+  checkIn: toWib(r.check_in_record?.check_in_time),
+  checkOut: toWib(r.check_out_record?.check_out_time),
+  status: String(r.status ?? ''),
+})
+
+/** Every record of the day, page by page (the API gives at most 100 a page). `total` is what the API says exists,
+ *  so the page can say when not everything arrived. */
+// ponytail: at most 20 pages (2,000 records a day); stops early if the API repeats a page (page ignored).
+export async function listAttendance(date: string, search: string): Promise<{ rows: AdminRow[]; total: number }> {
   const q = search.trim()
-  const b = await sheliaApi<{ data?: { data?: any[] } }>('/admin/attendances', {
-    method: 'POST',
-    json: { start_date: date, end_date: date, per_page: 100, ...(q && { search: q }) },
-    action: 'Daftar absen (admin)',
-  })
-  return (b.data?.data ?? []).map((r) => ({
-    id: String(r.id),
-    date: String(r.attendance_date ?? '').slice(0, 10),
-    name: r.employee?.full_name ?? '–',
-    checkIn: toWib(r.check_in_record?.check_in_time),
-    checkOut: toWib(r.check_out_record?.check_out_time),
-    status: String(r.status ?? ''),
-  }))
+  const rows: AdminRow[] = []
+  const seen = new Set<string>()
+  let total = 0
+  for (let page = 1; page <= 20; page++) {
+    const b = await sheliaApi<{ data?: { data?: any[]; meta?: { total?: unknown; last_page?: unknown } } }>('/admin/attendances', {
+      method: 'POST',
+      json: { start_date: date, end_date: date, per_page: PER_PAGE, ...(q && { search: q }), ...(page > 1 && { page }) },
+      action: 'Daftar absen (admin)',
+    })
+    const data = b.data?.data ?? [], meta = b.data?.meta
+    const fresh = data.map(toRow).filter((r) => !seen.has(r.id))
+    if (page > 1 && !fresh.length) break
+    for (const r of fresh) { seen.add(r.id); rows.push(r) }
+    total = typeof meta?.total === 'number' ? meta.total : rows.length
+    if (data.length < PER_PAGE || rows.length >= total || (typeof meta?.last_page === 'number' && page >= meta.last_page)) break
+  }
+  return { rows, total: Math.max(total, rows.length) }
 }
 
 export async function editCheckIn(id: string, at: string, status: CheckInStatus): Promise<void> {

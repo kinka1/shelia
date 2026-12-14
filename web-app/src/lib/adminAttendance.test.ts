@@ -30,12 +30,35 @@ describe('listAttendance', () => {
       id: 'u1', attendance_date: '2026-11-18 00:00:00', status: 'late', employee: { full_name: 'Budi' },
       check_in_record: { check_in_time: '2026-11-18T01:40:00.000000Z' }, check_out_record: null,
     }] } }))
-    const rows = await listAttendance('2026-11-18', 'budi')
+    const { rows, total } = await listAttendance('2026-11-18', 'budi')
     const s = sent(f)
     expect(s.url).toMatch(/\/api\/admin\/attendances$/)
     expect(s.method).toBe('POST')
     expect(s.body).toEqual({ start_date: '2026-11-18', end_date: '2026-11-18', per_page: 100, search: 'budi' })
     expect(rows).toEqual([{ id: 'u1', date: '2026-11-18', name: 'Budi', checkIn: '2026-11-18 08:40', checkOut: null, status: 'late' }])
+    expect(total).toBe(1)
+  })
+
+  const row = (i: number) => ({ id: `u${i}`, attendance_date: '2026-11-18 00:00:00', status: 'late', employee: { full_name: `N${i}` }, check_in_record: null, check_out_record: null })
+  const hundred = Array.from({ length: 100 }, (_, i) => row(i))
+  it('reads every page, so records after the first 100 are not lost', async () => {
+    const f = vi.fn()
+      .mockResolvedValueOnce(reply({ data: { data: hundred, meta: { total: 101, last_page: 2 } } }))
+      .mockResolvedValueOnce(reply({ data: { data: [row(100)], meta: { total: 101, last_page: 2 } } }))
+    vi.stubGlobal('fetch', f)
+    const r = await listAttendance('2026-11-18', '')
+    expect(r.rows).toHaveLength(101)
+    expect(r.total).toBe(101)
+    expect(JSON.parse((f.mock.calls[1] as [string, RequestInit])[1].body as string).page).toBe(2)
+  })
+
+  it('stops when the API repeats a page (page ignored) and still reports the real total', async () => {
+    const f = vi.fn(async () => reply({ data: { data: hundred, meta: { total: 150 } } }))
+    vi.stubGlobal('fetch', f)
+    const r = await listAttendance('2026-11-18', '')
+    expect(r.rows).toHaveLength(100)
+    expect(r.total).toBe(150)
+    expect(f).toHaveBeenCalledTimes(2)
   })
 
   it('omits a blank search', async () => {

@@ -19,8 +19,9 @@ const Alert = ({ text }: { text: string }) => (
 
 function EditDialog({ row, onClose, onSaved }: { row: AdminRow; onClose: () => void; onSaved: () => void }) {
   const [at, setAt] = useState((row.checkIn ?? `${row.date} 08:00`).replace(' ', 'T'))
-  const [status, setStatus] = useState<CheckInStatus>(
-    (CHECK_IN_STATUSES as readonly string[]).includes(row.status) ? (row.status as CheckInStatus) : 'checked_in')
+  // A status outside the four the API takes is shown as it is and never replaced silently: the admin picks one.
+  const known = (CHECK_IN_STATUSES as readonly string[]).includes(row.status)
+  const [status, setStatus] = useState<CheckInStatus | ''>(known ? (row.status as CheckInStatus) : '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -28,6 +29,7 @@ function EditDialog({ row, onClose, onSaved }: { row: AdminRow; onClose: () => v
     setSaving(true)
     setError('')
     try {
+      if (!status) return
       await editCheckIn(row.id, at.replace('T', ' '), status)
       toast.success('Jam check-in diubah')
       onSaved()
@@ -56,14 +58,16 @@ function EditDialog({ row, onClose, onSaved }: { row: AdminRow; onClose: () => v
               id="ua-status" value={status} onChange={(e) => setStatus(e.target.value as CheckInStatus)}
               className="h-9 w-full rounded-md border bg-transparent px-3 text-sm"
             >
+              {!known && <option value="" disabled>Pilih status</option>}
               {CHECK_IN_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
+            {!known && <p className="text-xs text-muted-foreground">Status sekarang: {row.status || 'kosong'}. Pilih status baru untuk disimpan.</p>}
           </div>
           {error && <Alert text={error} />}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Batal</Button>
-          <Button onClick={save} disabled={saving || !at}>Simpan</Button>
+          <Button onClick={save} disabled={saving || !at || !status}>Simpan</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -71,11 +75,13 @@ function EditDialog({ row, onClose, onSaved }: { row: AdminRow; onClose: () => v
 }
 
 export default function UbahAbsen() {
-  const { superadmin } = useSession()
+  const { superadmin, accessFailed, retryAccess } = useSession()
   const admin = !!superadmin
   const [date, setDate] = useState(todayWIB)
   const [q, setQ] = useState('')
   const [rows, setRows] = useState<AdminRow[] | null>(null)
+  const [total, setTotal] = useState(0)
+  const [rowsFor, setRowsFor] = useState('') // the date and search the shown rows belong to
   const [error, setError] = useState('')
   const [editing, setEditing] = useState<AdminRow | null>(null)
   const latest = useRef(0)
@@ -84,9 +90,9 @@ export default function UbahAbsen() {
     const n = ++latest.current
     try {
       const r = await listAttendance(d, search)
-      if (n === latest.current) { setRows(r); setError('') }
+      if (n === latest.current) { setRows(r.rows); setTotal(r.total); setRowsFor(`${d}|${search}`); setError('') }
     } catch (e) {
-      if (n === latest.current) { setRows([]); setError(failText(e, 'Gagal memuat absen.')) }
+      if (n === latest.current) { setRows([]); setTotal(0); setRowsFor(`${d}|${search}`); setError(failText(e, 'Gagal memuat absen.')) }
     }
   }, [])
 
@@ -96,8 +102,17 @@ export default function UbahAbsen() {
     return () => clearTimeout(t)
   }, [admin, date, q, load])
 
+  if (accessFailed) return (
+    <div className="space-y-4">
+      <h1 className="text-xl font-semibold tracking-[-0.02em]">Ubah Absen</h1>
+      <Alert text="Belum bisa memeriksa akses admin. Periksa koneksi, lalu coba lagi." />
+      <Button variant="outline" onClick={retryAccess}>Coba lagi</Button>
+    </div>
+  )
   if (superadmin === null) return null
   if (!admin) return <Navigate to="/" replace />
+  // Rows from a previous date or search stay visible while the new list loads, but cannot be edited.
+  const stale = rowsFor !== `${date}|${q}`
 
   return (
     <div className="space-y-4">
@@ -113,7 +128,10 @@ export default function UbahAbsen() {
         </div>
       </div>
       {error && <Alert text={error} />}
-      {rows && !error && rows.length === 0 && <p className="text-sm text-muted-foreground">Tidak ada absen di tanggal ini.</p>}
+      {rows && !error && rows.length === 0 && !stale && <p className="text-sm text-muted-foreground">Tidak ada absen di tanggal ini.</p>}
+      {rows && !stale && total > rows.length && (
+        <p className="text-sm text-warning-ink">Menampilkan {rows.length} dari {total}. Persempit dengan pencarian nama.</p>
+      )}
       {rows && rows.length > 0 && (
         <Table>
           <TableHeader>
@@ -130,7 +148,7 @@ export default function UbahAbsen() {
                 <TableCell>{hhmm(r.checkOut)}</TableCell>
                 <TableCell>{r.status}</TableCell>
                 <TableCell className="text-right">
-                  <Button size="sm" variant="outline" aria-label={`Ubah absen ${r.name}`} onClick={() => setEditing(r)}>Ubah</Button>
+                  <Button size="sm" variant="outline" aria-label={`Ubah absen ${r.name}`} disabled={stale} onClick={() => setEditing(r)}>Ubah</Button>
                 </TableCell>
               </TableRow>
             ))}

@@ -60,7 +60,47 @@ describe('UbahAbsen', () => {
     expect(within(row).getAllByText('–').length).toBeGreaterThan(0)
     const d = await open('Sari')
     expect(within(d).getByLabelText('Jam masuk')).toHaveValue('2026-11-18T08:00')
-    expect(within(d).getByLabelText('Status')).toHaveValue('checked_in')
+  })
+
+  it('a status outside the four allowed ones is never saved silently: Status starts empty and Simpan waits', async () => {
+    stub()
+    ui()
+    const d = await open('Sari') // status "absent"
+    expect(within(d).getByText(/Status sekarang: absent/)).toBeInTheDocument()
+    expect(within(d).getByLabelText('Status')).toHaveValue('')
+    expect(within(d).getByRole('button', { name: 'Simpan' })).toBeDisabled()
+    fireEvent.change(within(d).getByLabelText('Status'), { target: { value: 'checked_in' } })
+    expect(within(d).getByRole('button', { name: 'Simpan' })).toBeEnabled()
+  })
+
+  it('rows of the previous date cannot be edited while the new date loads', async () => {
+    let n = 0
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => String(url).startsWith('/api/me/access') ? json({ data: { roles: [] } })
+      : n++ === 0 ? json({ data: { data: ROWS } }) : new Promise<Response>(() => {})))
+    ui()
+    expect(await screen.findByRole('button', { name: 'Ubah absen Budi' })).toBeEnabled()
+    fireEvent.change(screen.getByLabelText('Tanggal'), { target: { value: '2026-11-17' } })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Ubah absen Budi' })).toBeDisabled())
+  })
+
+  it('says when not every record of the day arrived', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => String(url).startsWith('/api/me/access') ? json({ data: { roles: [] } })
+      : json({ data: { data: ROWS, meta: { total: 140 } } })))
+    ui()
+    expect(await screen.findByText(/Menampilkan 2 dari 140/)).toBeInTheDocument()
+  })
+
+  it('a failed access check says so with a retry, instead of sending a Superadmin home', async () => {
+    saveSession('tok', { full_name: 'Andi', role_name: 'Administrator' })
+    let fail = true
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => String(url).startsWith('/api/me/access')
+      ? (fail ? json({}, 500) : json({ data: { roles: ['Superadmin'] } })) : json({ data: { data: ROWS } })))
+    ui()
+    expect(await screen.findByText(/Belum bisa memeriksa akses admin/)).toBeInTheDocument()
+    expect(screen.queryByText('HOME')).toBeNull()
+    fail = false
+    fireEvent.click(screen.getByRole('button', { name: 'Coba lagi' }))
+    expect(await screen.findByText('Budi')).toBeInTheDocument()
   })
 
   it('saving sends the edit and reloads', async () => {
