@@ -21,11 +21,11 @@ describe('riwayatMonth', () => {
     expect(r.actions.map((d) => d.date)).toEqual(['2026-12-10'])
   })
   it('a past day with a check-in and no check-out needs action', () => {
-    const r = run({ shelia: [inOut('2026-12-09', { check_out: null })], logs: [log('2026-12-09')] })
+    const r = run({ shelia: [inOut('2026-12-09', { status: 'checked_in', check_out: null })], logs: [log('2026-12-09')] })
     expect(day(r, 9)).toMatchObject({ kind: 'tindakan', word: 'Belum check-out', missedOut: true })
   })
   it('today with an open check-out is Hari ini, never an action', () => {
-    const r = run({ shelia: [inOut(TODAY, { check_out: null })] })
+    const r = run({ shelia: [inOut(TODAY, { status: 'checked_in', check_out: null })] })
     expect(day(r, 14).kind).toBe('today')
     expect(r.actions).toEqual([])
   })
@@ -59,6 +59,17 @@ describe('riwayatMonth', () => {
     expect(day(run({ shelia: [inOut('2026-12-10')], logs: [{ ...log('2026-12-10'), status: 'PRESENT', state: 'REJECTED' }] }), 10).kind).toBe('tindakan')
   })
 
+  it('a business trip or a finished status without a check-out time is not a missed check-out', () => {
+    const r = run({ shelia: [{ attendance_date: '2026-12-08 00:00:00', status: 'business_trip' }, inOut('2026-12-09', { status: 'completed', check_out: null })], logs: [log('2026-12-08'), log('2026-12-09')] })
+    expect(day(r, 8).missedOut).toBe(false)
+    expect(day(r, 9)).toMatchObject({ missedOut: false, kind: 'lengkap' })
+  })
+  it('logs read only back to a date (the page cap): older days have an unknown log mark', () => {
+    const r = run({ shelia: [inOut('2026-12-02'), inOut('2026-12-09')], logs: [log('2026-12-09')], logsFrom: '2026-12-07' })
+    expect(day(r, 2).marks.log).toBe('unknown')
+    expect(day(r, 9).marks.log).toBe('done')
+  })
+
   it('without the Logbook there is no Logbook mark', () => {
     expect(day(run({ shelia: [inOut('2026-12-03')], logs: [log('2026-12-03')] }), 3).marks.logbook).toBeUndefined()
   })
@@ -68,7 +79,7 @@ describe('riwayatMonth', () => {
   })
   it('counts: work days so far, today only when complete; actions newest first', () => {
     const r = run({
-      shelia: [inOut('2026-12-01'), inOut('2026-12-02', { check_out: null }), inOut('2026-12-03'), inOut(TODAY)],
+      shelia: [inOut('2026-12-01'), inOut('2026-12-02', { status: 'checked_in', check_out: null }), inOut('2026-12-03'), inOut(TODAY)],
       logs: [log('2026-12-01'), log('2026-12-02'), log('2026-12-03', 'REJECTED'), log(TODAY)],
     })
     expect(r.counts.workDays).toBe(10) // 1-4, 7-11 (9 past weekdays) + today complete

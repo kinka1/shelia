@@ -89,14 +89,15 @@ describe('final review fixes', () => {
     const d = monthDays('2026-11', [{ attendance_date: '2026-11-03 00:00:00', status: 'business_trip' }], [], '2026-11-17')
     expect(monthCounts(d, '2026-11-17').hadir).toBe(1)
   })
-  it('an undated MagangHub row does not stop paging; hitting the page cap says logs may be missing', async () => {
+  it('an undated MagangHub row does not stop paging; hitting the page cap reports how far back the logs go', async () => {
     localStorage.setItem('maganghub.token', 'mh')
     const f = vi.fn(async (url: string) => json({ data: url.endsWith('page=1') ? [{ date: '2026-11-05' }, { }] : [{ date: '2026-11-04' }] }))
     vi.stubGlobal('fetch', f)
     const r = await fetchMhMonth('2026-11')
     expect(r.logs.map((l) => l.date)).toContain('2026-11-04')
     expect(f).toHaveBeenCalledTimes(10)
-    expect(r.error).toBe('Log yang lebih lama tidak dimuat; sebagian tanda ✓ mungkin tidak tampil.')
+    expect(r.error).toBeUndefined()
+    expect(r.capped).toMatch(/^2026-11-/) // days before the oldest log read stay unknown
   })
 })
 

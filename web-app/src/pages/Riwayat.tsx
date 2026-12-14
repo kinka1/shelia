@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, CircleDashed, CircleDot, PieChart } from 'lucide-react'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import { useSession } from '@/features/session/SessionProvider'
 import { todayWIB } from '@/lib/dailyLog'
 import { getLbAuth, lbMonth } from '@/lib/logbook'
@@ -26,7 +27,7 @@ const shiftMonth = (p: string, by: number) => {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
 }
 const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
-const hm = (t?: string | null) => (t ? (t.slice(11, 16) || '-').replace(':', '.') : '-')
+const hm = (t?: string | null) => (t ? (t.slice(11, 16) || 'Belum ada').replace(':', '.') : 'Belum ada')
 const short = (date: string) => `${Number(date.slice(8))} ${SHORT[Number(date.slice(5, 7)) - 1]}`
 const longDate = (date: string) => `${DAYS[weekday(date)]}, ${Number(date.slice(8))} ${MONTHS[Number(date.slice(5, 7)) - 1]} ${date.slice(0, 4)}`
 
@@ -43,7 +44,7 @@ const MARK: Record<Mark, string> = {
 }
 
 type Lb = LbRow[] | 'none' | { error: string }
-type Data = { period: string; shelia: SheliaRow[] | { error: string } | null; mh: { status: MhStatus; logs: MhLog[]; error?: string }; lb: Lb }
+type Data = { period: string; shelia: SheliaRow[] | { error: string } | null; mh: { status: MhStatus; logs: MhLog[]; error?: string; capped?: string }; lb: Lb }
 type SorotKey = 'lengkap' | 'tindakan' | 'log' | 'lb' | 'late'
 const MATCH: Record<SorotKey, (d: RDay) => boolean> = {
   lengkap: (d) => d.kind === 'lengkap', tindakan: (d) => d.kind === 'tindakan', log: (d) => !!d.log, lb: (d) => !!d.lb, late: (d) => d.late,
@@ -64,6 +65,7 @@ export default function Riwayat() {
   const [period, setPeriod] = useState(current)
   const [data, setData] = useState<Data | null>(null)
   const [reload, setReload] = useState(0)
+  const [pages, setPages] = useState(10) // MagangHub pages read per month; Muat lagi reads 10 more
   const [picked, setPicked] = useState<string | null>(null)
   const [sorot, setSorot] = useState<SorotKey | null>(null)
   const seq = useRef(0)
@@ -75,17 +77,21 @@ export default function Riwayat() {
     const auth = getLbAuth()
     void Promise.all([
       token ? fetchSheliaMonth(period) : Promise.resolve(null),
-      fetchMhMonth(period),
+      fetchMhMonth(period, pages),
       auth ? lbMonth(auth, period).then((r): Lb => ('error' in r ? { error: r.error } : r.rows)) : Promise.resolve<Lb>('none'),
     ]).then(([shelia, mh, lb]) => { if (id === seq.current) setData({ period, shelia, mh, lb }) }) // an older month's answer is dropped
-  }, [period, token, reload])
+  }, [period, token, reload, pages])
 
   const ready = data?.period === period ? data : null
   const mhOk = !!ready && ready.mh.status === 'ok' && !ready.mh.error
-  const month = riwayatMonth({
+  // A past month with no record in any source is empty (before the internship), not a month of missing days.
+  const empty = !!ready && period < current && Array.isArray(ready.shelia) && !ready.shelia.length && mhOk && !ready.mh.logs.length
+    && (!Array.isArray(ready.lb) || !ready.lb.length)
+  const month = riwayatMonth(empty ? { period, today, shelia: 'unknown', logs: 'unknown', lb: 'unknown' } : {
     period, today,
     shelia: ready && Array.isArray(ready.shelia) ? ready.shelia : 'unknown',
     logs: mhOk ? ready!.mh.logs : 'unknown',
+    logsFrom: ready?.mh.capped,
     lb: !ready ? 'unknown' : Array.isArray(ready.lb) ? ready.lb : ready.lb === 'none' ? 'none' : 'unknown',
   })
   const selected = picked && picked.startsWith(period) ? picked : period === current ? today : `${period}-01`
@@ -110,10 +116,18 @@ export default function Riwayat() {
   }
   function onKey(e: KeyboardEvent, date: string) {
     const w = weekday(date)
-    const to = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7, Home: -w, End: 6 - w } as Record<string, number>)[e.key]
-    if (to === undefined) return
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); return pick(date) }
+    let next: string
+    if (e.key === 'PageUp' || e.key === 'PageDown') {
+      const p = shiftMonth(date.slice(0, 7), e.key === 'PageUp' ? -1 : 1)
+      const [y, m] = p.split('-').map(Number)
+      next = `${p}-${String(Math.min(Number(date.slice(8)), new Date(Date.UTC(y, m, 0)).getUTCDate())).padStart(2, '0')}`
+    } else {
+      const to = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7, Home: -w, End: 6 - w } as Record<string, number>)[e.key]
+      if (to === undefined) return
+      next = addDays(date, to)
+    }
     e.preventDefault()
-    const next = addDays(date, to)
     if (next.slice(0, 7) > current) return
     pick(next, true)
   }
@@ -126,7 +140,7 @@ export default function Riwayat() {
   }
   const c = month.counts
   const summary: [SorotKey, string, string | number | null][] = [
-    ['lengkap', 'Hari lengkap', `${c.lengkap} dari ${c.workDays}`],
+    ['lengkap', 'Hari lengkap', ready && !empty && c.workDays ? `${c.lengkap} dari ${c.workDays}` : null],
     ['tindakan', 'Perlu tindakan', c.tindakan],
     ['log', 'Log harian', c.logs],
     ...(ready?.lb === 'none' ? [] : [['lb', 'Logbook', c.lb] as [SorotKey, string, number | null]]),
@@ -148,7 +162,8 @@ export default function Riwayat() {
         </div>
       </div>
 
-      <p className="text-base font-semibold">{ready ? `${c.lengkap} dari ${c.workDays} hari kerja lengkap` : `Memuat ${title}…`}</p>
+      <p className="text-base font-semibold">{!ready ? `Memuat ${title}…` : empty ? `Belum ada catatan di ${title}.` : c.workDays ? `${c.lengkap} dari ${c.workDays} hari kerja lengkap` : 'Belum ada hari kerja yang bisa dihitung.'}</p>
+      {empty && <Button variant="outline" className="self-start" onClick={() => goMonth(current)}>Ke bulan ini</Button>}
       <div className="flex flex-wrap gap-2" role="group" aria-label="Sorot hari">
         {summary.map(([k, label, v]) => (
           <button key={k} type="button" aria-pressed={sorot === k} disabled={!ready || v === null}
@@ -168,6 +183,7 @@ export default function Riwayat() {
           {ready.mh.status === 'none' && <p>Hubungkan MagangHub untuk menghitung log. {toToday}</p>}
           {ready.mh.status === 'expired' && <p>Token MagangHub kedaluwarsa. {toToday}</p>}
           {ready.mh.status === 'ok' && ready.mh.error && <p className="text-destructive-ink">Log MagangHub tidak dimuat. {ready.mh.error} {retry}</p>}
+          {ready.mh.capped && ready.mh.capped.startsWith(period) && <p>Log sebelum {short(ready.mh.capped)} tidak dimuat. <Button variant="link" className="h-auto p-0" onClick={() => setPages((n) => n + 10)}>Muat lagi</Button></p>}
           {typeof ready.lb === 'object' && 'error' in ready.lb && <p className="text-destructive-ink">Logbook tidak dimuat. {retry}</p>}
         </div>
       )}
@@ -213,7 +229,7 @@ export default function Riwayat() {
                       onPick={() => pick(d.date)} onKey={(e) => onKey(e, d.date)} />
                   ))}
                   {!phone && (
-                    <span role="rowheader" aria-label={`Pekan: ${full} dari ${counted.length} lengkap`} className="flex items-center justify-center text-center text-xs text-muted-foreground">
+                    <span role="rowheader" aria-label={ready && counted.length ? `Pekan: ${full} dari ${counted.length} lengkap` : 'Pekan'} className="flex items-center justify-center text-center text-xs text-muted-foreground">
                       {ready && counted.length ? `${full} dari ${counted.length}` : ''}
                     </span>
                   )}
@@ -225,7 +241,7 @@ export default function Riwayat() {
         </section>
 
         <section ref={detail} aria-label={`Detail ${day ? longDate(day.date) : ''}`} className="flex flex-col gap-4 rounded-lg border bg-card p-4 lg:sticky lg:top-20">
-          {day && <DayDetail d={day} ready={!!ready} lbOn={ready?.lb !== 'none'} onMove={(n) => pick(addDays(day.date, n))} canNext={addDays(day.date, 1) <= today} />}
+          {day && <DayDetail d={day} ready={!!ready && !empty} lbOn={ready?.lb !== 'none'} onMove={(n) => pick(addDays(day.date, n))} canNext={addDays(day.date, 1) <= today} />}
         </section>
       </div>
     </div>
@@ -239,10 +255,10 @@ function DayCell({ d, loading, selected, today, phone, dim, refFn, onPick, onKey
   const I = ICON[d.kind]
   const marks = Object.entries(d.marks) as [string, Mark][]
   return (
-    <button ref={refFn} type="button" role="gridcell" aria-label={d.name} aria-selected={selected} aria-current={today ? 'date' : undefined}
+    <div ref={refFn} role="gridcell" aria-label={loading ? `${d.name.split('.')[0]}. Memuat.` : d.name} aria-selected={selected} aria-current={today ? 'date' : undefined}
       tabIndex={selected ? 0 : -1} onClick={onPick} onKeyDown={onKey} {...(dim && { 'data-dim': '' })}
-      className={cn('flex min-h-[52px] flex-col gap-1 rounded-md border p-1 text-left transition-opacity duration-fade md:min-h-[76px] md:p-2',
-        today && 'ring-2 ring-inset ring-primary', dim && 'opacity-35', d.kind === 'off' && 'bg-muted')}>
+      className={cn('flex min-h-[52px] cursor-pointer flex-col gap-1 rounded-md border p-1 text-left transition-opacity duration-fade md:min-h-[76px] md:p-2',
+        today && 'ring-2 ring-inset ring-primary', dim && 'opacity-35', !loading && d.kind === 'off' && 'bg-muted')}>
       <span className="flex items-center justify-between">
         <span className={cn('grid size-6 place-items-center rounded-full text-xs font-semibold tabular-nums transition-colors duration-fade', selected && 'bg-primary text-primary-foreground animate-in zoom-in-75 duration-state ease-spring')}>{Number(d.date.slice(8))}</span>
         {!loading && <I.icon className={cn('size-3.5', I.ink)} aria-hidden />}
@@ -252,7 +268,7 @@ function DayCell({ d, loading, selected, today, phone, dim, refFn, onPick, onKey
         {marks.map(([k, m]) => <span key={k} style={{ transitionDelay: `${Math.min(Number(d.date.slice(8)) * 12, 400)}ms` }}
           className={cn('h-1 flex-1 rounded-full transition-colors duration-enter ease-out', loading ? 'animate-pulse bg-muted' : d.kind === 'later' ? 'bg-border' : MARK[m])} />)}
       </span>
-    </button>
+    </div>
   )
 }
 
@@ -271,6 +287,11 @@ const Line = ({ k, v }: { k: string; v: ReactNode }) => <><dt className="text-mu
 function DayDetail({ d, ready, lbOn, onMove, canNext }: { d: RDay; ready: boolean; lbOn: boolean; onMove: (n: number) => void; canNext: boolean }) {
   const due = Object.values(d.marks).filter((m) => m !== 'unknown' && m !== 'excused')
   const I = ICON[d.kind]
+  if (!ready) return (<>
+    <h2 className="text-base font-semibold">{longDate(d.date)}</h2>
+    <Skeleton className="h-4 w-1/2" /><Skeleton className="h-16 w-full" /><Skeleton className="h-24 w-full" />
+  </>)
+  const unknown = (what: string) => <p className="text-label text-muted-foreground">{what} tidak diketahui. Sumbernya belum dimuat atau belum terhubung.</p>
   return (<>
     <div className="flex items-start gap-2">
       <div className="flex-1">
@@ -282,7 +303,7 @@ function DayDetail({ d, ready, lbOn, onMove, canNext }: { d: RDay; ready: boolea
     </div>
     <div className="flex flex-col gap-2">
       <h3 className="text-xs font-semibold text-muted-foreground">Absen · Shelia</h3>
-      {d.sessions.length ? d.sessions.map((s, i) => (
+      {d.marks.masuk === 'unknown' ? unknown('Absen') : d.sessions.length ? d.sessions.map((s, i) => (
         <dl key={i} className="grid grid-cols-[96px_1fr] gap-y-1 text-label">
           <Line k="Shift" v={s.shift?.name || '-'} />
           <Line k="Masuk" v={<>{hm(s.check_in?.check_in_time)}{bucketOf(s.status, s.check_in?.status) === 'terlambat' && <span className="ml-2 text-warning-ink">Terlambat</span>}</>} />
@@ -299,7 +320,7 @@ function DayDetail({ d, ready, lbOn, onMove, canNext }: { d: RDay; ready: boolea
     </div>
     <div className="flex flex-col gap-2">
       <h3 className="text-xs font-semibold text-muted-foreground">Log harian · MagangHub</h3>
-      {d.log ? (<>
+      {d.marks.log === 'unknown' ? unknown('Log') : d.log ? (<>
         <p className="text-label">{d.marks.log === 'rejected' ? <span className="text-destructive-ink">Ditolak</span> : d.log.state === 'APPROVED' || d.log.status === 'APPROVED' ? 'Disetujui' : 'Menunggu review'}{d.log.created_at ? ` · Terkirim ${hm(d.log.created_at.replace('T', ' '))}` : ''}</p>
         {([['Aktivitas', d.log.activity_log], ['Pembelajaran', d.log.lesson_learned], ['Kendala', d.log.obstacles]] as const).map(([k, v]) => (
           <div key={k} className="flex flex-col gap-1">
@@ -319,7 +340,7 @@ function DayDetail({ d, ready, lbOn, onMove, canNext }: { d: RDay; ready: boolea
     {lbOn && (
       <div className="flex flex-col gap-2">
         <h3 className="text-xs font-semibold text-muted-foreground">Logbook</h3>
-        {d.lb ? (
+        {d.marks.logbook === 'unknown' ? unknown('Logbook') : d.lb ? (
           <dl className="grid grid-cols-[96px_1fr] gap-y-1 text-label">
             <Line k="Review" v={d.lb.review || '-'} />
             <Line k="Jam" v={`${d.lb.start} sampai ${d.lb.end}`} />

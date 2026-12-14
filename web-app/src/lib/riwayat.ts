@@ -116,19 +116,21 @@ export async function fetchSheliaMonth(period: string): Promise<SheliaRow[] | { 
 
 const MAX_PAGES = 10
 /** MagangHub lists newest first; pages are read until they reach the month before. */
-export async function fetchMhMonth(period: string): Promise<{ status: MhStatus; logs: MhLog[]; error?: string }> {
+export async function fetchMhMonth(period: string, maxPages = MAX_PAGES): Promise<{ status: MhStatus; logs: MhLog[]; error?: string; capped?: string }> {
   const logs: MhLog[] = []
   let seen = 0
-  for (let page = 1; page <= MAX_PAGES; page++) {
+  let oldest = ''
+  for (let page = 1; page <= maxPages; page++) {
     const r = await fetchDailyLogs(page, 'Riwayat MagangHub sebulan')
     if (r.status !== 'ok' || r.error) return { status: r.status, logs, ...(r.error ? { error: r.error } : {}) }
     logs.push(...r.rows.filter((l) => l.date?.startsWith(period)))
     seen += r.rows.length
+    for (const l of r.rows) if (l.date && (!oldest || l.date < oldest)) oldest = l.date
     // Past the last page MagangHub repeats the last row instead of answering empty, so stop at its total.
     if ((r.total != null && seen >= r.total) || !r.rows.length || r.rows.some((l) => l.date && l.date < `${period}-01`)) return { status: 'ok', logs }
   }
-  // ponytail: page cap, so an old month stops after MAX_PAGES requests; it says so instead of showing 0.
-  return { status: 'ok', logs, error: 'Log yang lebih lama tidak dimuat; sebagian tanda ✓ mungkin tidak tampil.' }
+  // ponytail: page cap, so an old month stops after maxPages requests; days before the oldest log read stay unknown.
+  return { status: 'ok', logs, capped: oldest || `${period}-32` }
 }
 
 // ── One state per day (redesign): duties as marks, problems first ──────────────────────────────────────
@@ -139,7 +141,9 @@ export type RDay = {
   date: string; kind: DayKind; marks: { masuk: Mark; log: Mark; logbook?: Mark; pulang: Mark }
   word?: string; late: boolean; sessions: SheliaRow[]; log: MhLog | null; lb: LbRow | null; missedOut: boolean; name: string
 }
-export type MonthInput = { period: string; today: string; shelia: SheliaRow[] | 'unknown'; logs: MhLog[] | 'unknown'; lb: LbRow[] | 'unknown' | 'none' }
+export type MonthInput = { period: string; today: string; shelia: SheliaRow[] | 'unknown'; logs: MhLog[] | 'unknown'; lb: LbRow[] | 'unknown' | 'none'
+  /** Logs were read only back to this date (the page cap): older days have an unknown log. */
+  logsFrom?: string }
 
 const DAY_NAMES = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu']
 const MONTH_NAMES = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
@@ -147,6 +151,7 @@ export const KIND_LABEL: Record<DayKind, string> = {
   lengkap: 'Lengkap', belum: 'Belum lengkap', tindakan: 'Perlu tindakan', off: 'Tidak dihitung', today: 'Hari ini', later: 'Nanti',
 }
 const PRESENT: Bucket[] = ['hadir', 'terlambat', 'dinas']
+const FINISHED = new Set(['checked_out', 'completed', 'done', 'completedlate', 'completedtrip', 'done_late'])
 
 /** Days, counts and the "Perlu tindakan" list of one month. An unknown source (not connected or failed) is never
  *  "missing": its duty is left out of the day's decision, so a day is Belum lengkap only for a known missing duty. */
@@ -161,13 +166,15 @@ export function riwayatMonth(i: MonthInput) {
     const buckets = sessions.map((r) => bucketOf(r.status, r.check_in?.status))
     const leave = buckets.length > 0 && buckets.every((b) => b === 'cuti' || b === 'izin')
     const checkedIn = sessions.some((r) => r.check_in?.check_in_time) || buckets.some((b) => PRESENT.includes(b))
-    const checkedOut = sessions.some((r) => r.check_out?.check_out_time)
+    // A finished status counts as checked out even without the time; a business trip has no check-out at all.
+    const checkedOut = sessions.some((r) => r.check_out?.check_out_time || FINISHED.has(String(r.status ?? '').toLowerCase()))
+    const trip = buckets.includes('dinas')
     const past = date < i.today
-    const missedOut = past && checkedIn && !checkedOut && !leave
+    const missedOut = past && checkedIn && !checkedOut && !leave && !trip
     const shelia = (done: boolean): Mark => (i.shelia === 'unknown' ? 'unknown' : leave ? 'excused' : done ? 'done' : 'missing')
     const marks: RDay['marks'] = {
       masuk: shelia(checkedIn),
-      log: i.logs === 'unknown' ? 'unknown' : !log ? 'missing' : log.state === 'REJECTED' || log.status === 'REJECTED' ? 'rejected' : 'done',
+      log: i.logs === 'unknown' || (i.logsFrom && date < i.logsFrom) ? 'unknown' : !log ? 'missing' : log.state === 'REJECTED' || log.status === 'REJECTED' ? 'rejected' : 'done',
       ...(i.lb !== 'none' && { logbook: i.lb === 'unknown' ? 'unknown' : lb ? 'done' : 'missing' }),
       pulang: shelia(checkedOut),
     }

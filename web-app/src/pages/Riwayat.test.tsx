@@ -8,7 +8,7 @@ import { SessionProvider } from '@/features/session/SessionProvider'
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status })
 const row = (d: string, o: object = {}) => ({ attendance_date: `${d} 00:00:00`, status: 'checked_out', shift: { name: 'Pagi' },
   check_in: { check_in_time: `${d} 08:01:00`, status: 'checked_in' }, check_out: { check_out_time: `${d} 17:02:00` }, ...o })
-const NOV = [row('2026-11-03'), row('2026-11-10'), row('2026-11-12', { check_out: null })]
+const NOV = [row('2026-11-03'), row('2026-11-10'), row('2026-11-12', { status: 'checked_in', check_out: null })]
 const log = (d: string, state = 'APPROVED') => ({ date: d, status: 'PRESENT', state, created_at: `${d}T13:05:00`, activity_log: `Aktivitas ${d}`, lesson_learned: 'Belajar token', obstacles: 'Tidak ada' })
 const LOGS = [log('2026-11-12'), log('2026-11-10', 'REJECTED'), log('2026-11-03')]
 
@@ -112,7 +112,8 @@ describe('Riwayat', () => {
     await screen.findByText(/hari kerja lengkap/)
     releaseOct()
     await new Promise((r) => setTimeout(r, 20))
-    expect(cell(3)).toHaveAccessibleName(/Selasa, 3 November\./)
+    expect(cell(3)).toHaveAccessibleName(/Selasa, 3 November\. Belum lengkap\./) // November's answer, not October's
+    expect(screen.getByText('0 dari 11 hari kerja lengkap')).toBeInTheDocument()
   })
 
   it('a failed MagangHub load says so with Coba lagi; its marks are unknown, not missing', async () => {
@@ -137,6 +138,65 @@ describe('Riwayat', () => {
     stub(); ui()
     await screen.findByText(/hari kerja lengkap/)
     expect(cell(7)).not.toHaveTextContent('Sabtu')
+  })
+
+  it('PageUp goes to the same day of the previous month', async () => {
+    stub(); ui()
+    await screen.findByText(/hari kerja lengkap/)
+    fireEvent.keyDown(cell(17), { key: 'PageUp' })
+    expect(await screen.findByRole('grid', { name: /Kalender Oktober 2026/ })).toBeInTheDocument()
+    await waitFor(() => expect(document.activeElement).toHaveAccessibleName(/17 Oktober/))
+  })
+
+  it('day cells are gridcell elements, not buttons with a gridcell role; Enter selects', async () => {
+    stub(); ui()
+    await screen.findByText(/hari kerja lengkap/)
+    expect(cell(3).tagName).not.toBe('BUTTON')
+    fireEvent.keyDown(cell(3), { key: 'Enter' })
+    expect(screen.getByRole('heading', { level: 2, name: 'Selasa, 3 November 2026' })).toBeInTheDocument()
+  })
+
+  it('the detail says unknown, not missing, when MagangHub failed', async () => {
+    stub((url) => (url.includes('daily-logs') ? json({}, 500) : json({ data: url.includes('2026-11') ? NOV : [] })))
+    ui()
+    await screen.findByText(/Log MagangHub tidak dimuat/)
+    fireEvent.click(cell(3))
+    const detail = screen.getByRole('region', { name: /Detail/ })
+    expect(detail).toHaveTextContent('Log tidak diketahui')
+    expect(detail).not.toHaveTextContent('Tidak ada log')
+  })
+
+  it('the page cap: logs before a date are not loaded, with Muat lagi, and newer days still count', async () => {
+    const many = Array.from({ length: 10 }, (_, p) => Array.from({ length: 30 }, () => log(`2026-11-${String(30 - (p % 3)).padStart(2, '0')}`)))
+    stub((url) => {
+      if (url.includes('daily-logs')) { const p = Number(new URL(url, 'http://x').searchParams.get('page')); return json({ data: many[p - 1] ?? [], total: 999 }) }
+      return json({ data: url.includes('2026-11') ? NOV : [] })
+    })
+    ui()
+    expect(await screen.findByText(/Log sebelum \d+ Nov tidak dimuat\./)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Muat lagi' })).toBeInTheDocument()
+    expect(screen.queryByText(/tanda ✓/)).toBeNull()
+  })
+
+  it('a month with no record at all is an empty month, not a month of Belum lengkap', async () => {
+    stub((url) => (url.includes('daily-logs') ? json({ data: LOGS, total: 3 }) : json({ data: url.includes('2026-11') ? NOV : [] })))
+    ui()
+    await screen.findByText(/hari kerja lengkap/)
+    fireEvent.click(screen.getByRole('button', { name: 'Bulan sebelumnya' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Bulan sebelumnya' }))
+    expect(await screen.findByText('Belum ada catatan di September 2026.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ke bulan ini' })).toBeInTheDocument()
+    expect(screen.queryByText(/0 dari \d+ hari kerja lengkap/)).toBeNull()
+  })
+
+  it('while a month loads, cells do not claim a state', async () => {
+    stub((url) => (url.includes('2026-10') ? new Promise(() => {}) : url.includes('daily-logs') ? json({ data: LOGS, total: 3 }) : json({ data: NOV })))
+    ui()
+    await screen.findByText(/hari kerja lengkap/)
+    fireEvent.click(screen.getByRole('button', { name: 'Bulan sebelumnya' }))
+    const c = within(screen.getByRole('grid', { name: /Kalender Oktober 2026/ })).getByRole('gridcell', { name: /^Jumat, 2 Oktober/ })
+    expect(c).toHaveAccessibleName('Jumat, 2 Oktober. Memuat.')
+    expect(screen.queryByText(/0 dari 0/)).toBeNull()
   })
 
   it('no dashes in the copy', async () => {
