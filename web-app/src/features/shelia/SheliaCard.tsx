@@ -22,7 +22,8 @@ const STEPS = ['1 · Shift dipilih', '2 · Foto wajah', '3 · Kirim']
 const hhmm = (t: unknown) => (typeof t === 'string' ? t.slice(0, 5) : '?')
 
 /** Sudah absen masuk hari ini: bagian Shelia dianggap selesai dan dilipat. */
-export const sheliaDone = (t: any): boolean => t?.status === 'checked_in' || t?.status === 'late'
+import { sheliaDone } from '@/features/today/dayModel'
+export { sheliaDone }
 
 function Note({ tone, children }: { tone: 'warning' | 'destructive' | 'info'; children: React.ReactNode }) {
   const cls = { warning: 'bg-warning/10 text-warning-ink', destructive: 'bg-destructive/10 text-destructive-ink', info: 'bg-info/10 text-info-ink' }[tone]

@@ -29,8 +29,8 @@ export const BUCKET: Record<Bucket, { label: string; tone: 'success' | 'warning'
   nanti: { label: 'Hari mendatang', tone: 'none' },
 }
 
-const CUTI = new Set(['leave', 'annual_leave'])
-const IZIN = new Set(['day_off', 'permission', 'sick'])
+export const CUTI = new Set(['leave', 'annual_leave'])
+export const IZIN = new Set(['day_off', 'permission', 'sick'])
 const TERLAMBAT = new Set(['late', 'completedlate', 'done_late'])
 const DINAS = new Set(['business_trip', 'completedtrip'])
 const HADIR = new Set(['completed', 'checked_in', 'checked_out', 'pending_review', 'done', 'on_break', 'corrected', 'present'])

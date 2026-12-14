@@ -1,0 +1,110 @@
+import { describe, expect, it } from 'vitest'
+import { dayModel, panelOf, type DayInput, type DutyKey } from './dayModel'
+
+const MON = '2026-12-14'
+const at = (hm: string, date = MON) => Date.parse(`${date}T${hm}:00+07:00`)
+const sess = (o: object = {}, date = MON) => [{ work_date: date, check_in_time: `${date} 07:41:00`, shift: { check_out_start_at: `${date} 17:00:00` }, ...o }]
+const notIn = { status: 'not_checked_in', next_action: 'check_in', sessions: [] }
+const inNow = { status: 'checked_in', next_action: 'check_out', sessions: sess() }
+const allIn = { status: 'checked_in', next_action: null, sessions: sess({ check_out_time: `${MON} 17:05:00` }) }
+
+const input = (o: Partial<DayInput> = {}): DayInput => ({
+  date: MON, now: at('09:00'), holiday: false,
+  shelia: { loggedIn: true, today: notIn },
+  mh: { connected: true, sentAt: null },
+  lb: { connected: false, sent: false, error: false },
+  ...o,
+})
+const duty = (d: ReturnType<typeof dayModel>, k: DutyKey) => d.duties.find((x) => x.key === k)
+
+describe('dayModel', () => {
+  it('a weekday before check-in: three open duties, the Shelia panel first', () => {
+    const d = dayModel(input())
+    expect(d.duties.map((x) => [x.key, x.state, x.detail])).toEqual([
+      ['masuk', 'open', 'Belum masuk'], ['log', 'open', 'Belum diisi'], ['pulang', 'later', 'Setelah masuk'],
+    ])
+    expect([d.total, d.open, d.next, d.current, d.ready]).toEqual([3, 3, 'shelia', 'masuk', true])
+  })
+
+  it('checked in: masuk done at 07.41, the log is next, pulang opens at 17.00', () => {
+    const d = dayModel(input({ shelia: { loggedIn: true, today: inNow } }))
+    expect(duty(d, 'masuk')).toMatchObject({ state: 'done', detail: 'Masuk 07.41' })
+    expect(duty(d, 'pulang')).toMatchObject({ state: 'later', detail: 'Dibuka 17.00' })
+    expect([d.next, d.current, d.checkOutAt]).toEqual(['log', 'log', at('17:00')])
+  })
+
+  it('log sent and check-out not open yet: the wait panel', () => {
+    const d = dayModel(input({ shelia: { loggedIn: true, today: inNow }, mh: { connected: true, sentAt: '13.05' } }))
+    expect(duty(d, 'log')).toMatchObject({ state: 'done', detail: 'Terkirim 13.05' })
+    expect([d.next, d.current, d.open]).toEqual(['wait', 'pulang', 1])
+  })
+
+  it('check-out open: pulang is open and the Shelia panel is next', () => {
+    const d = dayModel(input({ now: at('17:10'), shelia: { loggedIn: true, today: inNow }, mh: { connected: true, sentAt: '13.05' } }))
+    expect(duty(d, 'pulang')).toMatchObject({ state: 'open', detail: 'Belum pulang' })
+    expect(d.next).toBe('shelia')
+  })
+
+  it('everything done: open 0 and the done panel', () => {
+    const d = dayModel(input({ now: at('17:10'), shelia: { loggedIn: true, today: allIn }, mh: { connected: true, sentAt: '13.05' } }))
+    expect(duty(d, 'pulang')).toMatchObject({ state: 'done', detail: 'Pulang 17.05' })
+    expect([d.open, d.next, d.current]).toEqual([0, 'done', null])
+  })
+
+  it('a connected Logbook is a fourth duty and keeps the log panel open until it is sent', () => {
+    const lb = { connected: true, sent: false, error: false }
+    expect(dayModel(input({ lb })).total).toBe(4)
+    const d = dayModel(input({ lb, shelia: { loggedIn: true, today: inNow }, mh: { connected: true, sentAt: '13.05' } }))
+    expect(duty(d, 'logbook')).toMatchObject({ state: 'open', detail: 'Belum diisi' })
+    expect([d.next, d.current]).toEqual(['log', 'logbook'])
+  })
+
+  it('a failed Logbook check is a problem', () => {
+    const d = dayModel(input({ lb: { connected: true, sent: false, error: true } }))
+    expect(duty(d, 'logbook')).toMatchObject({ state: 'problem', detail: 'Status belum pasti' })
+  })
+
+  it('MagangHub not connected is a problem that still counts as open', () => {
+    const d = dayModel(input({ mh: { connected: false, sentAt: null } }))
+    expect(duty(d, 'log')).toMatchObject({ state: 'problem', detail: 'Belum terhubung' })
+    expect(d.open).toBe(3)
+  })
+
+  it('no Shelia login: masuk needs a login, the login panel is next, both Shelia duties count', () => {
+    const d = dayModel(input({ shelia: { loggedIn: false, today: null } }))
+    expect(duty(d, 'masuk')).toMatchObject({ state: 'problem', detail: 'Perlu login' })
+    expect([d.next, d.open, d.ready]).toEqual(['login', 3, true])
+    expect(panelOf('pulang', d)).toBe('login')
+  })
+
+  it('logged in but not loaded yet: not ready', () => {
+    expect(dayModel(input({ shelia: { loggedIn: true, today: null } })).ready).toBe(false)
+  })
+
+  it('a Saturday is a rest day: nothing open, the rest panel', () => {
+    const d = dayModel(input({ date: '2026-12-19', now: at('09:00', '2026-12-19') }))
+    expect(d.rest).toEqual({ kind: 'weekend', label: 'Akhir pekan' })
+    expect(d.duties.every((x) => x.state === 'rest' && x.detail === 'Tidak perlu hari ini')).toBe(true)
+    expect([d.open, d.next]).toEqual([0, 'rest'])
+  })
+
+  it('a public holiday and the admin switch are rest days', () => {
+    expect(dayModel(input({ date: '2026-12-25', now: at('09:00', '2026-12-25') })).rest).toMatchObject({ kind: 'holiday', label: expect.stringContaining('Natal') })
+    expect(dayModel(input({ holiday: true })).rest).toEqual({ kind: 'holiday', label: 'Libur hari ini' })
+  })
+
+  it('a duty done on a rest day stays done', () => {
+    const d = dayModel(input({ date: '2026-12-19', now: at('09:00', '2026-12-19'), shelia: { loggedIn: true, today: { ...inNow, sessions: sess({}, '2026-12-19') } } }))
+    expect(duty(d, 'masuk')?.state).toBe('done')
+  })
+
+  it('cuti and izin: the Shelia duties rest, the log is still open and next', () => {
+    const cuti = dayModel(input({ shelia: { loggedIn: true, today: { status: 'annual_leave', next_action: null, sessions: [] } }, lb: { connected: true, sent: false, error: false } }))
+    expect(duty(cuti, 'masuk')).toMatchObject({ state: 'rest', detail: 'Cuti, tercatat di Shelia' })
+    expect(duty(cuti, 'pulang')?.state).toBe('rest')
+    expect(duty(cuti, 'log')?.state).toBe('open')
+    expect([cuti.rest?.kind, cuti.next, cuti.open]).toEqual(['leave', 'log', 2])
+    const izin = dayModel(input({ shelia: { loggedIn: true, today: { status: 'sick', next_action: null, sessions: [] } } }))
+    expect(duty(izin, 'masuk')?.detail).toBe('Izin, tercatat di Shelia')
+  })
+})
