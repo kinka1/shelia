@@ -58,11 +58,12 @@ describe('fetchDailyLogs element filtering', () => {
 })
 
 describe('Keluar (signOutMh)', () => {
-  it('also erases the draft and the Generate settings (keys included), keeps the logged-out marker', async () => {
+  it('erases only its own token and draft; the Generate settings stay (the Logbook evidence comes from them)', async () => {
     const { signOutMh, mhSignedOut } = await import('./maganghub')
-    localStorage.setItem(MH_KEY, 'x'); localStorage.setItem('maganghub.draft', '{}'); localStorage.setItem('generate.settings', '{}')
+    localStorage.setItem(MH_KEY, 'x'); localStorage.setItem('maganghub.draft', '{}'); localStorage.setItem('generate.settings', '{"deepseekKey":"K"}')
     signOutMh()
-    for (const k of [MH_KEY, 'maganghub.draft', 'generate.settings']) expect(localStorage.getItem(k)).toBeNull()
+    for (const k of [MH_KEY, 'maganghub.draft']) expect(localStorage.getItem(k)).toBeNull()
+    expect(localStorage.getItem('generate.settings')).toBe('{"deepseekKey":"K"}')
     expect(mhSignedOut()).toBe(true)
   })
 })

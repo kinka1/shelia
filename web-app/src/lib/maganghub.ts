@@ -11,10 +11,10 @@ export const getMhToken = (): string | null => { try { return localStorage.getIt
 const OUT_KEY = 'maganghub.keluar'
 export const mhSignedOut = (): boolean => { try { return localStorage.getItem(OUT_KEY) === '1' } catch { return false } }
 export const setMhToken = (t: string): void => { try { localStorage.setItem(MH_KEY, t); localStorage.removeItem(OUT_KEY) } catch { /* storage blocked */ } }
-// Keluar erases everything the MagangHub card kept here (token, draft, Generate keys); only the marker stays,
-// so a reload doesn't silently fetch the token again.
+// Keluar erases only MagangHub's own data (token, draft). Generate keeps its settings (it has its own Hapus semua,
+// and the Logbook evidence link comes from them). The marker stays, so a reload doesn't silently fetch the token again.
 export const signOutMh = (): void => {
-  try { for (const k of [MH_KEY, 'maganghub.draft', 'generate.settings']) localStorage.removeItem(k); localStorage.setItem(OUT_KEY, '1') } catch { /* storage blocked */ }
+  try { for (const k of [MH_KEY, 'maganghub.draft']) localStorage.removeItem(k); localStorage.setItem(OUT_KEY, '1') } catch { /* storage blocked */ }
 }
 
 // Any 401/403 from MagangHub means the saved token no longer works, whichever request saw it:

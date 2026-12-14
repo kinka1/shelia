@@ -344,7 +344,8 @@ describe('MagangHubCard Kosongkan', () => {
 })
 
 describe('MagangHubCard Keluar', () => {
-  it('empties the form and leaves no draft behind', async () => {
+  it('empties the form and leaves no draft behind, but keeps the Generate settings', async () => {
+    localStorage.setItem('generate.settings', JSON.stringify({ repos: [{ url: 'https://gitlab.com/o/r', token: 'T' }], deepseekKey: 'K' }))
     localStorage.setItem('maganghub.draft', JSON.stringify({ date: TODAY, v: { activity_log: 'rahasia', lesson_learned: 'b', obstacles: 'c' }, point: { lat: -6.2, lng: 106.8 } }))
     setup()
     render(<MagangHubCard />)
@@ -352,7 +353,7 @@ describe('MagangHubCard Keluar', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Keluar' })[0])
     await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Aktivitas' })).toBeNull())
     await waitFor(() => expect(localStorage.getItem('maganghub.draft')).toBeNull())
-    expect(localStorage.getItem('generate.settings')).toBeNull()
+    expect(JSON.parse(localStorage.getItem('generate.settings')!).deepseekKey).toBe('K')
     await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([u, i]) => u === '/remind-api/me' && (i as RequestInit)?.body === JSON.stringify({ maganghub: false }))).toBe(true))
   })
 })
