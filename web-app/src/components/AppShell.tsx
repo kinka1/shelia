@@ -1,7 +1,7 @@
 import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { CalendarCheck, CalendarDays, ScrollText, UserCog, type LucideIcon } from 'lucide-react'
+import { CalendarCheck, CalendarDays, ListChecks, ScrollText, UserCog, type LucideIcon } from 'lucide-react'
 import { Toaster } from '@/components/ui/sonner'
 import ThemeToggle from '@/components/ThemeToggle'
 import { AccountMenu } from '@/components/AccountMenu'
@@ -15,7 +15,7 @@ import { wib } from '@/lib/time'
 import { useMedia } from '@/lib/useMedia'
 import { cn } from '@/lib/utils'
 
-type Item = { to: string; label: string; icon: LucideIcon; admin?: true }
+type Item = { to: string; label: string; icon: LucideIcon; admin?: true; count?: number }
 const ITEMS: Item[] = [
   { to: '/', label: 'Hari ini', icon: CalendarCheck },
   { to: '/riwayat', label: 'Riwayat', icon: CalendarDays },
@@ -24,10 +24,10 @@ const ITEMS: Item[] = [
 ]
 const PHONE = '(max-width: 767px)'
 
-function Badge({ n }: { n: number | null }) {
+function Badge({ n, what = 'tugas terbuka' }: { n: number | null; what?: string }) {
   if (!n) return null
   return (
-    <span aria-label={`${n} tugas terbuka`}
+    <span aria-label={`${n} ${what}`}
       className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground animate-in zoom-in-95 duration-state">
       {n}
     </span>
@@ -67,6 +67,7 @@ function Rail({ items, invite, open, reminder }: { items: Item[]; invite?: strin
               <span className={cn('size-2 rounded-full bg-sidebar-foreground/50 transition-colors duration-fade', isActive && 'bg-sidebar-active')} />
               <span className="flex-1">{i.label}</span>
               {i.to === '/' && <Badge n={open} />}
+              {i.to === '/siapkan' && <Badge n={i.count ?? null} what="langkah belum selesai" />}
             </>)}
           </NavLink>
         </div>
@@ -108,13 +109,15 @@ function BottomBar({ items, open }: { items: Item[]; open: number | null }) {
 function Shell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
   const { superadmin } = useSession()
-  const { remind } = useSetup()
+  const { remind, setup } = useSetup()
   const open = useDayOpen()
   const reminder = useReminder()
   const phone = useMedia(PHONE)
   const now = useNow(30_000)
-  const items = ITEMS.filter((i) => superadmin || !i.admin)
-  const page = ITEMS.find((i) => i.to === pathname)?.label ?? 'Phoenix'
+  // "Siapkan Phoenix" stays in the rail while a setup step is neither done nor skipped.
+  const left = setup.requiredLeft + setup.optionalLeft
+  const items = [...(left ? [{ to: '/siapkan', label: 'Siapkan Phoenix', icon: ListChecks, count: left }] : []), ...ITEMS.filter((i) => superadmin || !i.admin)]
+  const page = items.find((i) => i.to === pathname)?.label ?? 'Phoenix'
 
   useEffect(() => { document.title = `${open ? `(${open}) ` : ''}${page} · Phoenix` }, [open, page])
   // A route change starts at the top with focus on the new page's h1; the first load leaves focus alone.

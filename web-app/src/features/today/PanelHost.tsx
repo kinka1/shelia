@@ -1,8 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import type { Panel } from './dayModel'
 
 /** Every panel stays mounted (the log form owns MagangHub and Logbook state); only the shown one is visible. */
-export function PanelHost({ show, panels, refreshing = false }: { show: Panel; panels: Partial<Record<Panel, ReactNode>>; refreshing?: boolean }) {
+export function PanelHost<K extends string>({ show, panels, refreshing = false }: { show: K; panels: Partial<Record<K, ReactNode>>; refreshing?: boolean }) {
   // A quiet refresh: a 2 px bar sweeps across the top after 400 ms; the panel stays usable.
   const [bar, setBar] = useState(false)
   useEffect(() => {
@@ -13,7 +12,7 @@ export function PanelHost({ show, panels, refreshing = false }: { show: Panel; p
   return (
     <div className="relative [view-transition-name:hari-panel]">
       {bar && <div className="absolute inset-x-0 top-0 z-10 h-0.5 overflow-hidden rounded-t-lg" aria-hidden><div className="h-full w-1/3 bg-primary animate-progress-sweep" /></div>}
-      {(Object.keys(panels) as Panel[]).map((k) => (
+      {(Object.keys(panels) as K[]).map((k) => (
         <section key={k} data-panel={k} hidden={k !== show} className="rounded-lg border bg-card p-5 [&_h2]:outline-none">
           {panels[k]}
         </section>
@@ -23,7 +22,7 @@ export function PanelHost({ show, panels, refreshing = false }: { show: Panel; p
 }
 
 /** Focus the heading of the shown panel, so a keyboard or screen reader user lands on what changed. */
-export function focusPanel(k: Panel) {
+export function focusPanel(k: string) {
   const h = document.querySelector<HTMLElement>(`[data-panel="${k}"] h2`)
   h?.setAttribute('tabindex', '-1')
   h?.focus({ preventScroll: true })
