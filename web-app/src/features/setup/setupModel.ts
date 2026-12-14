@@ -65,4 +65,8 @@ export type Stored = {
 }
 const KEY = 'setup.state'
 export const readSetup = (): Stored => { try { const v = JSON.parse(localStorage.getItem(KEY) || '{}'); return v && typeof v === 'object' ? v : {} } catch { return {} } }
-export const writeSetup = (p: Partial<Stored>): void => { try { localStorage.setItem(KEY, JSON.stringify({ ...readSetup(), ...p })) } catch { /* storage blocked */ } }
+/** Also tells the SetupProvider, so a write from anywhere (the Generate dialog) updates the rail and Koneksi. */
+export const writeSetup = (p: Partial<Stored>): void => {
+  try { localStorage.setItem(KEY, JSON.stringify({ ...readSetup(), ...p })) } catch { /* storage blocked */ }
+  window.dispatchEvent(new Event('phoenix:setup'))
+}

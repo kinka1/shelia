@@ -74,6 +74,14 @@ describe('Siapkan Phoenix', () => {
     await waitFor(() => expect(row(/Logbook/)).toHaveTextContent('Tidak dipakai'))
   })
 
+  it('Generate step: the settings form, and Lewati marks it skipped', async () => {
+    ui()
+    fireEvent.click(await screen.findByRole('button', { name: /Generate dari commit/ }))
+    expect(screen.getByLabelText(/API key DeepSeek/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Lewati' }))
+    await waitFor(() => expect(row(/Generate dari commit/)).toHaveTextContent('Dilewati'))
+  })
+
   it('the required steps done: a banner with Buka Hari ini', async () => {
     localStorage.setItem('maganghub.token', `${btoa('{}')}.${btoa(JSON.stringify({ exp: 4102444800 }))}.s`)
     stubExt((m) => (m.type === 'hello' ? { ok: true, version: '1.2.7' } : null))

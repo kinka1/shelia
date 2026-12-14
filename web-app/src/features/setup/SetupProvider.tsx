@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useSession } from '@/features/session/SessionProvider'
 import { useMhToken } from '@/features/maganghub/useMhToken'
-import { getGenSettings } from '@/features/maganghub/GenerateLog'
+import { getGenSettings } from '@/features/maganghub/GenerateSettings'
 import { useRemindMe } from '@/features/remind/useRemindMe'
 import { useExtension } from '@/lib/extension'
 import { getLbAuth } from '@/lib/logbook'
@@ -22,7 +22,8 @@ export function SetupProvider({ children }: { children: ReactNode }) {
   const remind = useRemindMe()
   const phone = useMedia('(max-width: 767px)')
   const [stored, setStored] = useState(readSetup)
-  const update = useCallback((p: Partial<Stored>) => { writeSetup(p); setStored(readSetup()) }, [])
+  const update = useCallback((p: Partial<Stored>) => writeSetup(p), [])
+  useEffect(() => { const h = () => setStored(readSetup()); window.addEventListener('phoenix:setup', h); return () => window.removeEventListener('phoenix:setup', h) }, [])
   const seen = useRef(false) // the extension answered earlier in this session
   if (ext.version) seen.current = true
   const gen = getGenSettings()

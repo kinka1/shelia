@@ -5,6 +5,7 @@ import { CheckCircle2, Circle, Laptop, Minus, AlertCircle, type LucideIcon } fro
 import { Button, buttonVariants } from '@/components/ui/button'
 import LoginPage from '@/features/session/LoginPage'
 import { LogbookConnect } from '@/features/maganghub/LogbookConnect'
+import { GenerateSettings } from '@/features/maganghub/GenerateSettings'
 import { PanelHost, focusPanel } from '@/features/today/PanelHost'
 import { useSetup } from '@/features/setup/SetupProvider'
 import { ExtStep, RESUME } from '@/features/setup/ExtStep'
@@ -128,7 +129,14 @@ export default function Siapkan() {
             </div>
           ),
           telegram: <TelegramStep invite={remind.me?.invite ?? null} onJoined={() => update({ telegram: 'yes' })} />,
-          generate: <H2>Generate dari commit</H2>,
+          generate: (
+            <div className="flex flex-col gap-3">
+              <H2>Generate dari commit</H2>
+              <p className="text-sm">Phoenix menulis draf log dari commit hari ini. Yang dikirim ke DeepSeek hanya pesan commit dan nama file, bukan kode.</p>
+              <GenerateSettings showCheck onSaved={() => update({})} />
+              {setup.steps[4].state === 'open' && <Button type="button" variant="ghost" className="self-start" onClick={() => skip('generate')}>Lewati</Button>}
+            </div>
+          ),
           logbook: (
             <div className="flex flex-col gap-3">
               <H2>Logbook</H2>
