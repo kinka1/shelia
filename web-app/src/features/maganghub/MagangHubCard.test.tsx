@@ -419,7 +419,7 @@ describe('MagangHubCard logbook', () => {
     expect(await screen.findByRole('dialog', { name: 'Hubungkan Logbook' })).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'a@b.c' } })
     fireEvent.change(screen.getByLabelText('PIN'), { target: { value: '012345' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Masuk' }))
+    fireEvent.click(screen.getByRole('button', { name: /Hubungkan Logbook|Memeriksa/ }))
     expect(await screen.findByText('Juga dikirim ke Logbook · Ayu')).toBeInTheDocument()
     expect(JSON.parse(localStorage.getItem('logbook.auth')!)).toEqual(AUTH)
     expect(lbCalls().map((r) => r.action)).toEqual(['login', 'getData'])
@@ -430,8 +430,8 @@ describe('MagangHubCard logbook', () => {
     render(<MagangHubCard />)
     fireEvent.click(await screen.findByRole('button', { name: 'Hubungkan' }))
     fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'a@b.c' } })
-    fireEvent.change(screen.getByLabelText('PIN'), { target: { value: '1' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Masuk' }))
+    fireEvent.change(screen.getByLabelText('PIN'), { target: { value: '111111' } })
+    fireEvent.click(screen.getByRole('button', { name: /Hubungkan Logbook|Memeriksa/ }))
     expect(await screen.findByRole('alert')).toHaveTextContent('PIN salah')
     expect(localStorage.getItem('logbook.auth')).toBeNull()
   })
@@ -569,15 +569,15 @@ describe('MagangHubCard logbook send', () => {
   it('a changed PIN can be fixed from the Terkirim view', async () => {
     setup({
       rows: [{ date: TODAY, created_at: `${TODAY}T08:01:00`, activity_log: 'TEKS' }],
-      lb: (r) => (r.pin !== 'baru' ? { status: 'error', message: 'PIN salah' } : r.action === 'login' ? { status: 'success', user: AUTH.user } : lbRows([])),
+      lb: (r) => (r.pin !== '654321' ? { status: 'error', message: 'PIN salah' } : r.action === 'login' ? { status: 'success', user: AUTH.user } : lbRows([])),
     })
     render(<MagangHubCard />)
     fireEvent.click(await screen.findByRole('button', { name: 'Hubungkan ulang' }))
     expect(screen.getByLabelText('Email')).toHaveValue('a@b.c')
-    fireEvent.change(screen.getByLabelText('PIN'), { target: { value: 'baru' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Masuk' }))
+    fireEvent.change(screen.getByLabelText('PIN'), { target: { value: '654321' } })
+    fireEvent.click(screen.getByRole('button', { name: /Hubungkan Logbook|Memeriksa/ }))
     expect(await screen.findByRole('button', { name: 'Kirim ke Logbook' })).toBeEnabled()
-    expect(JSON.parse(localStorage.getItem('logbook.auth')!).pin).toBe('baru')
+    expect(JSON.parse(localStorage.getItem('logbook.auth')!).pin).toBe('654321')
   })
 
   it('a PIN that stops working at send time offers Hubungkan ulang', async () => {

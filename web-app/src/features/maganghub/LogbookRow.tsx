@@ -1,10 +1,9 @@
+import { LogbookConnect } from './LogbookConnect'
 import { useState } from 'react'
 import { CheckCircle2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import type { Logbook } from './useLogbook'
 
 const SMALL = 'h-6 rounded-md px-2 text-xs font-semibold'
@@ -70,46 +69,14 @@ export function LogbookRow({ lb, sendText }: { lb: Logbook; sendText?: string })
 function ConnectDialog({ open, onOpenChange, connect, defaultEmail }: {
   open: boolean; onOpenChange: (o: boolean) => void; connect: Logbook['connect']; defaultEmail?: string
 }) {
-  const [email, setEmail] = useState(defaultEmail ?? '') // Hubungkan ulang after a PIN change keeps the email
-  const [pin, setPin] = useState('')
-  const [show, setShow] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState('')
-  async function masuk() {
-    if (busy) return
-    if (!email.trim() || !pin) return setErr('Isi email dan PIN.')
-    setBusy(true); setErr('')
-    const e = await connect(email, pin)
-    setBusy(false)
-    if (e) return setErr(e)
-    setPin(''); onOpenChange(false); toast.success('Logbook terhubung')
-  }
-  const enter = (e: React.KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); void masuk() } }
   return (
-    <Dialog open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) setErr('') }}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-sm">
         <DialogHeader>
           <DialogTitle>Hubungkan Logbook</DialogTitle>
           <DialogDescription>Email dan PIN disimpan hanya di browser ini, seperti token Shelia dan MagangHub.</DialogDescription>
         </DialogHeader>
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="lb-email">Email</Label>
-            <Input id="lb-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} onKeyDown={enter} />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="lb-pin">PIN</Label>
-            <Input id="lb-pin" type={show ? 'text' : 'password'} inputMode="numeric" autoComplete="off" value={pin}
-              onChange={(e) => setPin(e.target.value)} onKeyDown={enter} />
-          </div>
-          <label className="flex items-center gap-2 text-xs text-muted-foreground">
-            <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> Tampilkan PIN
-          </label>
-          {err && <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-label text-destructive-ink">{err}</p>}
-        </div>
-        <DialogFooter>
-          <Button type="button" disabled={busy} onClick={() => void masuk()}>{busy ? 'Memeriksa…' : 'Masuk'}</Button>
-        </DialogFooter>
+        <LogbookConnect connect={connect} defaultEmail={defaultEmail} onDone={() => { onOpenChange(false); toast.success('Logbook terhubung') }} />
       </DialogContent>
     </Dialog>
   )
