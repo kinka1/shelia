@@ -32,7 +32,7 @@ function Note({ tone, children }: { tone: 'warning' | 'destructive' | 'info'; ch
   )
 }
 
-export function SheliaCard({ today, shifts, loading, reload, error }: ReturnType<typeof useToday>) {
+export function SheliaCard({ today, shifts, loading, reload, error, offline = false }: ReturnType<typeof useToday> & { offline?: boolean }) {
   const [shiftId, setShiftId] = useState('')
   const [reason, setReason] = useState('')
   const [photo, setPhoto] = useState<Blob | null>(null)
@@ -199,7 +199,7 @@ export function SheliaCard({ today, shifts, loading, reload, error }: ReturnType
                 {activeBypass && <Note tone="info">Verifikasi wajah gagal 3 kali. Absen tetap bisa dikirim dengan foto ini, tetapi akan diperiksa HR.</Note>}
                 {formError && <Note tone="destructive">{formError}</Note>}
                 {step === 3 && (
-                  <Button type="submit" className="w-full" disabled={!!busy || blockedOutside || faceBroken}>
+                  <Button type="submit" className="w-full" disabled={!!busy || blockedOutside || faceBroken || offline}>
                     {busy || (isIn ? 'Check-in' : 'Check-out') + (activeBypass ? ' (HR review)' : '')}
                   </Button>
                 )}

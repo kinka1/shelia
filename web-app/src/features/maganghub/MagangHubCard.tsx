@@ -48,10 +48,13 @@ const MH_SAFE = 'MagangHub belum menerima log. Belum ada log hari ini di MagangH
 const hhmm = (d: Date) => d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false }).replace('.', ':')
 
 type LbReport = { connected: boolean; sent: boolean; error: boolean; checking?: boolean }
-export function MagangHubCard({ onSentAt, onConnected, onLogbook, visible = true }: {
+export function MagangHubCard({ onSentAt, onConnected, onLogbook, visible = true, reloadKey = 0, offline = false }: {
   onSentAt?: (sentAt: string | null) => void; onConnected?: (ok: boolean) => void; onLogbook?: (s: LbReport) => void
   /** False while its panel is hidden: the map redraws when it shows again. */
   visible?: boolean
+  /** Changes when Hari ini reloads the day: check today's log and the Logbook again. */
+  reloadKey?: number
+  offline?: boolean
 }) {
   const mh = useMhToken()
   // The page's status card shows the same connection, so it hears about every change.
@@ -98,6 +101,7 @@ export function MagangHubCard({ onSentAt, onConnected, onLogbook, visible = true
     return r
   }
   useEffect(() => { void check() }, [date]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (reloadKey) { void check(); lb.recheck() } }, [reloadKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const left = remainingFields(v)
   const BLANK_V = { activity_log: '', lesson_learned: '', obstacles: '' }
@@ -246,6 +250,7 @@ export function MagangHubCard({ onSentAt, onConnected, onLogbook, visible = true
         <LogbookRow lb={lb} />
         <div className="flex items-center gap-3">
               {today === 'checking' ? <span className="text-xs text-muted-foreground">Memeriksa log hari ini…</span>
+                : offline ? <span className="text-xs text-muted-foreground">Butuh koneksi internet.</span>
                 : !canSend ? <span className="text-xs text-muted-foreground">Hubungkan MagangHub dulu untuk mengirim.</span>
                 : today === 'error' ? (
                   <span className="flex items-center gap-2 text-xs text-warning-ink">
@@ -255,7 +260,7 @@ export function MagangHubCard({ onSentAt, onConnected, onLogbook, visible = true
                 ) : left > 0 && <span className="text-xs text-muted-foreground">Lengkapi {left} isian lagi</span>}
               <span className="flex-1" />
               <Button type="button" variant="ghost" disabled={empty || generating} onClick={clearForm}>Kosongkan</Button>
-              <Button type="submit" disabled={left > 0 || today !== 'ok' || generating || !canSend}>Kirim log</Button>
+              <Button type="submit" disabled={left > 0 || today !== 'ok' || generating || !canSend || offline}>Kirim log</Button>
         </div>
       </form>
       </>)}

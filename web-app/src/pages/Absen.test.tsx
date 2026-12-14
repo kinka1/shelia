@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { useEffect } from 'react'
+import { Toaster } from 'sonner'
 import { DayProvider, useDayOpen } from '@/features/today/dayContext'
 import Absen, { remindStatus } from './Absen'
 
@@ -96,6 +97,34 @@ describe('Hari ini', () => {
     vi.setSystemTime(new Date('2026-12-19T02:00:00Z')) // Saturday
     ui()
     expect(screen.getByLabelText('open')).toHaveTextContent('null')
+  })
+})
+
+describe('offline and deep links', () => {
+  afterEach(() => window.history.replaceState(null, '', '/'))
+
+  it('offline: a banner says what is safe and what waits', () => {
+    ui()
+    act(() => { window.dispatchEvent(new Event('offline')) })
+    expect(screen.getByText('Tidak ada koneksi internet. Teks Anda tersimpan di browser ini. Absen dan kirim log menunggu koneksi.')).toHaveAttribute('role', 'status')
+    act(() => { window.dispatchEvent(new Event('online')) })
+    expect(screen.getByText('Terhubung lagi. Status diperbarui.')).toHaveAttribute('role', 'status')
+  })
+
+  it('?do=log opens the log panel, focuses Aktivitas and removes the parameter', () => {
+    window.history.replaceState(null, '', '/?do=log')
+    ui()
+    expect(panel('Log harian')).toBeVisible()
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Aktivitas' }))
+    expect(window.location.search).toBe('')
+  })
+
+  it('?do=masuk after check-in says it is done and focuses the h1', async () => {
+    st.today = inNow
+    window.history.replaceState(null, '', '/?do=masuk')
+    render(<DayProvider><Absen /><Toaster /></DayProvider>)
+    expect(await screen.findByText('Masuk sudah tercatat 07.41')).toBeInTheDocument()
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Hari ini' }))
   })
 })
 

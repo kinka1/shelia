@@ -14,6 +14,7 @@ import { DonePanel, RestPanel, WaitPanel } from '@/features/today/StatePanels'
 import { PanelHost, focusPanel } from '@/features/today/PanelHost'
 import { Timeline } from '@/features/today/Timeline'
 import { useNow } from '@/features/today/useNow'
+import { useFreshness } from '@/features/today/useFreshness'
 import { useWibDate } from '@/lib/useWibDate'
 import { extRemind, useExtension } from '@/lib/extension'
 import { getLbAuth, logDone } from '@/lib/logbook'
@@ -126,18 +127,53 @@ function AbsenDay({ date }: { date: string }) {
     else { flushSync(swap); focusPanel(p) }
   }
 
+  // Fresh without a button: reload on return after a minute away, and when the connection comes back.
+  const [reloadKey, setReloadKey] = useState(0)
+  const { online, backOnline } = useFreshness(() => { void shelia.reload('Muat ulang status'); setReloadKey((n) => n + 1) })
+  const refreshing = shelia.loading && !!shelia.today
+
+  // ?do=masuk|pulang|log (reminder links): open that panel with focus on its control, or say it is done already.
+  const deep = useRef<string | null>(null)
+  if (deep.current === null) {
+    const q = new URLSearchParams(window.location.search)
+    deep.current = q.get('do') ?? (q.get('generate') ? 'log' : '')
+  }
+  useEffect(() => {
+    const d = deep.current
+    if (!d || !day.ready) return
+    deep.current = ''
+    const q = new URLSearchParams(window.location.search)
+    if (q.has('do')) { q.delete('do'); window.history.replaceState(window.history.state, '', window.location.pathname + (q.size ? `?${q}` : '') + window.location.hash) }
+    const duty = day.duties.find((x) => x.key === d)
+    if (!duty) return
+    if (duty.state === 'done') {
+      const time = duty.detail.split(' ').pop()
+      toast(duty.key === 'log' ? `Log harian sudah terkirim ${time}` : `${duty.label} sudah tercatat ${time}`)
+      const h = document.querySelector<HTMLElement>('h1'); h?.setAttribute('tabindex', '-1'); h?.focus()
+      return
+    }
+    const p = panelOf(duty.key, day)
+    flushSync(() => setPicked(p))
+    document.querySelector<HTMLElement>(`[data-panel="${p}"] ${p === 'log' ? 'textarea' : 'button:not(:disabled)'}`)?.focus()
+  }, [day.ready]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // One polite sentence when a duty changes, for screen readers.
   const said = day.duties.map((d) => `${d.label} ${d.detail}`).join('. ')
 
   return (
     <div className="flex flex-col gap-5">
       <Progress day={day} date={date} />
+      {(!online || backOnline) && (
+        <p role="status" className="rounded-lg bg-inverse px-4 py-3 text-sm text-inverse-foreground animate-in fade-in slide-in-from-top-1 duration-enter">
+          {online ? 'Terhubung lagi. Status diperbarui.' : 'Tidak ada koneksi internet. Teks Anda tersimpan di browser ini. Absen dan kirim log menunggu koneksi.'}
+        </p>
+      )}
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(260px,320px)_1fr]">
         <div className="rounded-lg border bg-card p-2"><Timeline day={day} onPick={pick} /></div>
-        <PanelHost show={shown} panels={{
+        <PanelHost show={shown} refreshing={refreshing} panels={{
           login: <LoginPage />,
-          shelia: token ? <SheliaCard {...shelia} /> : null,
-          log: <MagangHubCard onSentAt={onSentAt} onConnected={setMhConnected} onLogbook={setLb} visible={shown === 'log'} />,
+          shelia: token ? <SheliaCard {...shelia} offline={!online} /> : null,
+          log: <MagangHubCard onSentAt={onSentAt} onConnected={setMhConnected} onLogbook={setLb} visible={shown === 'log'} reloadKey={reloadKey} offline={!online} />,
           wait: day.checkOutAt ? <WaitPanel since={day.checkInAt} at={day.checkOutAt} now={now} /> : null,
           done: <DonePanel duties={day.duties} peak={peak} />,
           rest: <RestPanel rest={day.rest} date={date} />,
