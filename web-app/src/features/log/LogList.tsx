@@ -58,7 +58,7 @@ export function LogList({ cards, open, onToggle, selectedId, onSelect, onlyBad, 
                           <span className="text-xs tabular-nums text-muted-foreground">{e.status === 'pending' ? dur(now - e.at) : dur(e.ms)}</span>
                         </span>
                         {cause && <span className="text-label text-destructive-ink">{cause}</span>}
-                        <span className="truncate font-mono text-xs text-muted-foreground">{e.source === 'logbook' ? shortPath(e) : `${SRC[e.source]} · ${e.method} ${e.path}`}</span>
+                        <span className="block min-w-0 truncate font-mono text-xs text-muted-foreground">{e.source === 'logbook' ? shortPath(e) : `${SRC[e.source]} · ${e.method} ${e.path}`}</span>
                       </button>
                     </li>
                   )

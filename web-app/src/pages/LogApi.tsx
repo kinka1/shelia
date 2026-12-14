@@ -117,7 +117,7 @@ export default function LogApi() {
           {filtered && <>{shown.length} dari {all.length} panggilan <Button variant="link" className="h-auto p-0" onClick={clearFilters}>Hapus filter</Button></>}
         </p>
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-          <div ref={listTop} className="flex flex-col gap-2">
+          <div ref={listTop} className="flex min-w-0 flex-col gap-2">
             {fresh > 0 && (
               <Button variant="outline" size="sm" className="self-center" onClick={() => { setSeenId(Math.max(...all.map((e) => e.id))); listTop.current?.scrollIntoView?.({ block: 'start' }) }}>
                 {fresh} panggilan baru
