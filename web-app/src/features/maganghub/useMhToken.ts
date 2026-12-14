@@ -45,7 +45,8 @@ export function useMhToken() {
 
   // With the extension, a missing or expired token is fetched quietly (once per page load).
   useEffect(() => {
-    if (status === 'ok' || tried.current || mhSignedOut()) return
+    // Siapkan asks itself right after an install (setup.resume), so the token is asked once, not twice.
+    if (status === 'ok' || tried.current || mhSignedOut() || sessionStorage.getItem('setup.resume') === 'ext') return
     tried.current = true
     void extAvailable().then((v) => v && extToken(false)).then((r) => {
       if (r && 'ok' in r && r.ok && r.token) { setMhToken(r.token); setToken(r.token) }

@@ -7,6 +7,8 @@ import LoginPage from '@/features/session/LoginPage'
 import { LogbookConnect } from '@/features/maganghub/LogbookConnect'
 import { PanelHost, focusPanel } from '@/features/today/PanelHost'
 import { useSetup } from '@/features/setup/SetupProvider'
+import { ExtStep, RESUME } from '@/features/setup/ExtStep'
+import { MhConnectPanel } from '@/features/maganghub/MhConnect'
 import type { Step, StepKey } from '@/features/setup/setupModel'
 import { lbLogin, setLbAuth } from '@/lib/logbook'
 import { canTransition } from '@/lib/theme'
@@ -80,8 +82,9 @@ function TelegramStep({ invite, onJoined }: { invite: string | null; onJoined: (
 }
 
 export default function Siapkan() {
-  const { setup, stored, update, remind } = useSetup()
-  const [picked, setPicked] = useState<StepKey | null>(null)
+  const { setup, stored, update, remind, extVersion, refreshMh, laptop } = useSetup()
+  // Back from Chrome's reload after the install: open the extension step again.
+  const [picked, setPicked] = useState<StepKey | null>(() => (sessionStorage.getItem(RESUME) === 'ext' ? 'ext' : null))
   const shown = picked ?? setup.next ?? 'shelia'
   const lastNext = useRef(setup.next)
   useEffect(() => { if (lastNext.current !== setup.next) { lastNext.current = setup.next; setPicked(null) } }, [setup.next])
@@ -115,8 +118,15 @@ export default function Siapkan() {
         <div className="rounded-lg border bg-card p-2"><StepList steps={setup.steps} current={shown} at={stored.at ?? {}} onPick={pick} /></div>
         <PanelHost show={shown} panels={{
           shelia: <>{setup.steps[0].state === 'done' ? <><H2>Masuk ke Shelia</H2><p className="text-sm">Sudah masuk sebagai {setup.steps[0].detail}.</p></> : <LoginPage />}</>,
-          ext: <H2>Ekstensi Chrome</H2>,
-          mh: <H2>MagangHub</H2>,
+          ext: <ExtStep laptop={laptop} version={extVersion} onToken={refreshMh} />,
+          mh: (
+            <div className="flex flex-col gap-3">
+              <H2>MagangHub</H2>
+              {!laptop ? <p className="text-sm">Hubungkan dari Chrome di laptop.</p>
+                : setup.steps[2].state === 'done' ? <p className="text-sm">MagangHub terhubung. {setup.steps[2].detail}.</p>
+                : <MhConnectPanel installed={!!extVersion} expired={setup.steps[2].health === 'action'} onRefresh={refreshMh} />}
+            </div>
+          ),
           telegram: <TelegramStep invite={remind.me?.invite ?? null} onJoined={() => update({ telegram: 'yes' })} />,
           generate: <H2>Generate dari commit</H2>,
           logbook: (

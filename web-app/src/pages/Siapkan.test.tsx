@@ -91,3 +91,49 @@ describe('Siapkan Phoenix', () => {
     expect(links[1]).toHaveTextContent('Hari ini')
   })
 })
+
+describe('Siapkan: extension and MagangHub', () => {
+  const realMatchMedia = window.matchMedia
+  const JWT = `${btoa('{}')}.${btoa(JSON.stringify({ exp: 4102444800 }))}.s`
+  beforeEach(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('setup.state', '{}'); saveSession('t', { full_name: 'Ayu' }); stubFetch() })
+  afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); localStorage.clear(); sessionStorage.clear(); window.matchMedia = realMatchMedia })
+
+  it('the extension step shows the install cards, the notes and the waiting detector; the download marks the resume', async () => {
+    stubExt(() => null)
+    ui()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Ekstensi Chrome' })).toBeInTheDocument()
+    for (const t of ['Unduh dan ekstrak', 'Buka halaman ekstensi', 'Developer mode lalu Load unpacked', 'Menunggu ekstensi terpasang',
+      'Simpan foldernya, jangan dihapus.', 'Developer mode harus tetap menyala.']) expect(screen.getByText(t)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('link', { name: /Unduh ekstensi/ }))
+    expect(sessionStorage.getItem('setup.resume')).toBe('ext')
+  })
+
+  it('after a reload with setup.resume=ext the step shows Terdeteksi and asks for the token once', async () => {
+    sessionStorage.setItem('setup.resume', 'ext')
+    const send = stubExt((m) => (m.type === 'hello' ? { ok: true, version: '1.2.7' } : m.type === 'token' ? { ok: true, token: JWT } : null))
+    ui()
+    expect(await screen.findByText('Terdeteksi')).toBeInTheDocument()
+    await waitFor(() => expect(row(/MagangHub/)).toHaveTextContent(/Berlaku sampai/))
+    const tokens = send.mock.calls.filter(([, m]) => m.type === 'token')
+    expect(tokens.map(([, m]) => m.interactive)).toEqual([false])
+    expect(sessionStorage.getItem('setup.resume')).toBeNull()
+  })
+
+  it('found, but no MagangHub session: the step asks MagangHub once more, with its login', async () => {
+    sessionStorage.setItem('setup.resume', 'ext')
+    const send = stubExt((m) => (m.type === 'hello' ? { ok: true, version: '1.2.7' } : m.type === 'token' ? (m.interactive ? { ok: true, token: JWT } : { error: 'login' }) : null))
+    ui()
+    await waitFor(() => expect(row(/MagangHub/)).toHaveTextContent(/Berlaku sampai/))
+    expect(send.mock.calls.filter(([, m]) => m.type === 'token').map(([, m]) => m.interactive)).toEqual([false, true])
+  })
+
+  it('on a phone: Pasang dari Chrome di laptop, and both steps say Di laptop', async () => {
+    window.matchMedia = ((q: string) => ({ matches: q === '(max-width: 767px)', addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+    stubExt(() => null)
+    ui()
+    fireEvent.click(await screen.findByRole('button', { name: /Ekstensi Chrome/ }))
+    expect(screen.getByText('Pasang dari Chrome di laptop.')).toBeInTheDocument()
+    expect(row(/Ekstensi Chrome/)).toHaveTextContent('Di laptop')
+    expect(row(/MagangHub/)).toHaveTextContent('Di laptop')
+  })
+})

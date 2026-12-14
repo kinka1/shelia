@@ -8,7 +8,7 @@ import { getLbAuth } from '@/lib/logbook'
 import { useMedia } from '@/lib/useMedia'
 import { readSetup, setupModel, writeSetup, type Setup, type StepKey, type Stored } from './setupModel'
 
-type Ctx = { setup: Setup; stored: Stored; update: (p: Partial<Stored>) => void; remind: ReturnType<typeof useRemindMe> }
+type Ctx = { setup: Setup; stored: Stored; update: (p: Partial<Stored>) => void; remind: ReturnType<typeof useRemindMe>; extVersion: string | null | undefined; refreshMh: () => void; laptop: boolean }
 const SetupCtx = createContext<Ctx | null>(null)
 
 // Chromium browsers run the unpacked extension; Firefox and Safari do not.
@@ -26,8 +26,9 @@ export function SetupProvider({ children }: { children: ReactNode }) {
   const seen = useRef(false) // the extension answered earlier in this session
   if (ext.version) seen.current = true
   const gen = getGenSettings()
+  const laptop = !phone && chromium()
   const setup = setupModel({
-    now: Date.now(), laptop: !phone && chromium(), wasDone: !!stored.done,
+    now: Date.now(), laptop, wasDone: !!stored.done,
     shelia: { token: !!token, name: employee?.full_name },
     ext: { version: ext.version, lost: seen.current && ext.version === null },
     mh: { status: mh.status, expiry: mh.expiry },
@@ -44,7 +45,7 @@ export function SetupProvider({ children }: { children: ReactNode }) {
     for (const k of doneKeys ? (doneKeys.split(',') as StepKey[]) : []) if (!at[k]) { at[k] = Date.now(); changed = true }
     if (changed || (setup.requiredLeft === 0 && !stored.done)) update({ at, ...(setup.requiredLeft === 0 && { done: true }) })
   }, [doneKeys, setup.requiredLeft]) // eslint-disable-line react-hooks/exhaustive-deps
-  return <SetupCtx.Provider value={{ setup, stored, update, remind }}>{children}</SetupCtx.Provider>
+  return <SetupCtx.Provider value={{ setup, stored, update, remind, extVersion: ext.version, refreshMh: mh.refresh, laptop }}>{children}</SetupCtx.Provider>
 }
 
 export function useSetup(): Ctx {
