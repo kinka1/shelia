@@ -20,6 +20,7 @@ export type Day = {
   next: Panel; current: DutyKey | null
   rest: null | { kind: 'weekend' | 'holiday' | 'leave'; label: string }
   checkOutAt: number | null
+  checkInAt: number | null
 }
 
 export const sheliaDone = (t: any): boolean => t?.status === 'checked_in' || t?.status === 'late'
@@ -86,10 +87,35 @@ export function dayModel(i: DayInput): Day {
   return {
     ready: !i.shelia.loggedIn || !!t,
     duties, open: duties.filter((x) => x.state !== 'done' && x.state !== 'rest').length, total: duties.length,
-    next, current, rest, checkOutAt,
+    next, current, rest, checkOutAt, checkInAt: wibMs(last?.check_in_time),
   }
 }
 
 /** The panel a timeline row opens. */
 export const panelOf = (k: DutyKey, d: Day): Panel =>
   k === 'log' || k === 'logbook' ? 'log' : d.duties.find((x) => x.key === 'masuk')?.detail === 'Perlu login' ? 'login' : 'shelia'
+
+const hm = (ms: number) => new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ms).replace(/[:.]/, '.')
+const LEAD = 15 * 60_000 // the Chrome alarms: masuk 15 min before it closes, pulang when it opens, 15 min before check-out closes
+
+/** The next Chrome reminder for a duty still open today, from the shift times Phoenix already knows. */
+export function nextReminder(t: { masukEnd?: number | null; pulangAt?: number | null; tutupAt?: number | null }, day: Day, now: number): { at: string; what: string } | null {
+  if (day.rest && day.rest.kind !== 'leave') return null
+  const st = (k: DutyKey) => day.duties.find((d) => d.key === k)?.state
+  const due: [number | null | undefined, string, boolean][] = [
+    [t.masukEnd && t.masukEnd - LEAD, 'absen masuk', st('masuk') === 'open' || st('masuk') === 'problem'],
+    [t.pulangAt, 'absen pulang', st('pulang') === 'later' || st('pulang') === 'open'],
+    [t.tutupAt && t.tutupAt - LEAD, 'absen pulang ditutup', st('pulang') === 'later' || st('pulang') === 'open'],
+  ]
+  const n = due.filter(([at, , open]) => open && at && at > now).sort((a, b) => a[0]! - b[0]!)[0]
+  return n ? { at: hm(n[0]!), what: n[1] } : null
+}
+
+/** The rail footer line about reminders (report 07 §3.1). Null when neither Chrome nor Telegram reminds. */
+export function reminderLine(o: { ext: boolean; telegram: boolean; day: Day; next: { at: string; what: string } | null }): { tone: 'aktif' | 'sebagian' | 'diam'; text: string } | null {
+  if (!o.ext && !o.telegram) return null
+  if (o.day.rest && o.day.rest.kind !== 'leave') return { tone: 'diam', text: `Pengingat diam · ${o.day.rest.label}.` }
+  if (o.day.open === 0) return { tone: 'diam', text: 'Pengingat diam · Semua tugas hari ini selesai.' }
+  if (!o.ext) return { tone: 'sebagian', text: 'Pengingat sebagian · Telegram saja. Pasang ekstensi.' }
+  return { tone: 'aktif', text: `Pengingat aktif${o.next ? ` · Berikutnya ${o.next.at}, ${o.next.what}.` : ''}` }
+}

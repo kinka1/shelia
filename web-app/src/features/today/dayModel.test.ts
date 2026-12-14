@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayModel, panelOf, type DayInput, type DutyKey } from './dayModel'
+import { dayModel, nextReminder, panelOf, reminderLine, type DayInput, type DutyKey } from './dayModel'
 
 const MON = '2026-12-14'
 const at = (hm: string, date = MON) => Date.parse(`${date}T${hm}:00+07:00`)
@@ -106,5 +106,30 @@ describe('dayModel', () => {
     expect([cuti.rest?.kind, cuti.next, cuti.open]).toEqual(['leave', 'log', 2])
     const izin = dayModel(input({ shelia: { loggedIn: true, today: { status: 'sick', next_action: null, sessions: [] } } }))
     expect(duty(izin, 'masuk')?.detail).toBe('Izin, tercatat di Shelia')
+  })
+})
+
+describe('reminders', () => {
+  const t = { masukEnd: at('08:00'), pulangAt: at('17:00'), tutupAt: at('18:00') }
+  it('before check-in: masuk 15 minutes before it closes', () =>
+    expect(nextReminder(t, dayModel(input({ now: at('07:00') })), at('07:00'))).toEqual({ at: '07.45', what: 'absen masuk' }))
+  it('checked in: pulang when it opens, then 15 minutes before it closes', () => {
+    const d = dayModel(input({ shelia: { loggedIn: true, today: inNow } }))
+    expect(nextReminder(t, d, at('09:00'))).toEqual({ at: '17.00', what: 'absen pulang' })
+    expect(nextReminder(t, d, at('17:10'))).toEqual({ at: '17.45', what: 'absen pulang ditutup' })
+  })
+  it('nothing left, or a rest day: no reminder', () => {
+    expect(nextReminder(t, dayModel(input({ now: at('17:10'), shelia: { loggedIn: true, today: allIn }, mh: { connected: true, sentAt: '13.05' } })), at('17:10'))).toBeNull()
+    expect(nextReminder(t, dayModel(input({ date: '2026-12-19' })), at('07:00'))).toBeNull()
+  })
+  it('the rail line', () => {
+    const d = dayModel(input({ shelia: { loggedIn: true, today: inNow } }))
+    expect(reminderLine({ ext: true, telegram: true, day: d, next: { at: '17.00', what: 'absen pulang' } })).toEqual({ tone: 'aktif', text: 'Pengingat aktif · Berikutnya 17.00, absen pulang.' })
+    expect(reminderLine({ ext: false, telegram: true, day: d, next: null })).toEqual({ tone: 'sebagian', text: 'Pengingat sebagian · Telegram saja. Pasang ekstensi.' })
+    expect(reminderLine({ ext: false, telegram: false, day: d, next: null })).toBeNull()
+    const done = dayModel(input({ now: at('17:10'), shelia: { loggedIn: true, today: allIn }, mh: { connected: true, sentAt: '13.05' } }))
+    expect(reminderLine({ ext: true, telegram: true, day: done, next: null })).toEqual({ tone: 'diam', text: 'Pengingat diam · Semua tugas hari ini selesai.' })
+    const natal = dayModel(input({ date: '2026-12-25' }))
+    expect(reminderLine({ ext: true, telegram: false, day: natal, next: null })).toEqual({ tone: 'diam', text: 'Pengingat diam · Libur nasional, Hari Raya Natal.' })
   })
 })

@@ -47,7 +47,7 @@ const MH_SAFE = 'MagangHub belum menerima log. Belum ada log hari ini di MagangH
 
 const hhmm = (d: Date) => d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false }).replace('.', ':')
 
-type LbReport = { connected: boolean; sent: boolean; error: boolean }
+type LbReport = { connected: boolean; sent: boolean; error: boolean; checking?: boolean }
 export function MagangHubCard({ onSentAt, onConnected, onLogbook, visible = true }: {
   onSentAt?: (sentAt: string | null) => void; onConnected?: (ok: boolean) => void; onLogbook?: (s: LbReport) => void
   /** False while its panel is hidden: the map redraws when it shows again. */
@@ -60,7 +60,7 @@ export function MagangHubCard({ onSentAt, onConnected, onLogbook, visible = true
   const [date] = useState(todayWIB)
   const lb = useLogbook(date)
   // The status card counts the logbook only while it is connected in this browser.
-  useEffect(() => { onLogbook?.({ connected: !!lb.auth, sent: lb.status === 'sent', error: lb.status === 'error' }) }, [lb.auth, lb.status, onLogbook])
+  useEffect(() => { onLogbook?.({ connected: !!lb.auth, sent: lb.status === 'sent', error: lb.status === 'error', checking: lb.status === 'checking' }) }, [lb.auth, lb.status, onLogbook])
   const [draft] = useState(() => readDraft(date))
   const [v, setV] = useState<Record<Key, string>>(draft?.v ?? { activity_log: '', lesson_learned: '', obstacles: '' })
   const [sentAt, setSentAt] = useState<string | null>(null)

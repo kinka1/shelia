@@ -8,7 +8,7 @@ import { AccountMenu } from '@/components/AccountMenu'
 import { useSession } from '@/features/session/SessionProvider'
 import { TelegramFooter } from '@/features/remind/TelegramFooter'
 import { useRemindMe } from '@/features/remind/useRemindMe'
-import { DayProvider, useDayOpen } from '@/features/today/dayContext'
+import { DayProvider, useDayOpen, useReminder, type Reminder } from '@/features/today/dayContext'
 import { useNow } from '@/features/today/useNow'
 import { canTransition } from '@/lib/theme'
 import { wib } from '@/lib/time'
@@ -47,7 +47,7 @@ function useGo() {
   }
 }
 
-function Rail({ items, invite, open }: { items: Item[]; invite?: string | null; open: number | null }) {
+function Rail({ items, invite, open, reminder }: { items: Item[]; invite?: string | null; open: number | null; reminder: Reminder }) {
   const go = useGo()
   return (
     <nav aria-label="Menu utama" className="flex h-full flex-col bg-sidebar px-3 py-4 text-sidebar-foreground [&_:focus-visible]:outline-inverse-link">
@@ -71,7 +71,15 @@ function Rail({ items, invite, open }: { items: Item[]; invite?: string | null; 
           </NavLink>
         </div>
       ))}
-      {invite && <TelegramFooter invite={invite} />}
+      <div className="mt-auto flex flex-col gap-2">
+        {reminder && (
+          <p className="flex items-start gap-2 px-2 text-label">
+            <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', reminder.tone === 'aktif' ? 'bg-success' : reminder.tone === 'sebagian' ? 'bg-warning' : 'bg-sidebar-foreground/50')} aria-hidden />
+            {reminder.text}
+          </p>
+        )}
+        {invite && <TelegramFooter invite={invite} />}
+      </div>
     </nav>
   )
 }
@@ -102,6 +110,7 @@ function Shell({ children }: { children: ReactNode }) {
   const { superadmin } = useSession()
   const remind = useRemindMe()
   const open = useDayOpen()
+  const reminder = useReminder()
   const phone = useMedia(PHONE)
   const now = useNow(30_000)
   const items = ITEMS.filter((i) => superadmin || !i.admin)
@@ -125,7 +134,7 @@ function Shell({ children }: { children: ReactNode }) {
       </a>
       {!phone && (
         <aside className="fixed inset-y-0 left-0 w-[210px]">
-          <Rail items={items} invite={remind.me?.invite} open={open} />
+          <Rail items={items} invite={remind.me?.invite} open={open} reminder={reminder} />
         </aside>
       )}
       <div className={phone ? 'pb-24' : 'pl-[210px]'}>

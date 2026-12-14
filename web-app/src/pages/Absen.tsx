@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { toast } from 'sonner'
 import { MagangHubCard } from '@/features/maganghub/MagangHubCard'
@@ -8,13 +8,14 @@ import { useSession } from '@/features/session/SessionProvider'
 import LoginPage from '@/features/session/LoginPage'
 import { useRemindMe } from '@/features/remind/useRemindMe'
 import { useRemindReport } from '@/features/remind/useRemindReport'
-import { usePublishDayOpen } from '@/features/today/dayContext'
-import { dayModel, panelOf, sheliaDone, type Day, type DutyKey, type Panel } from '@/features/today/dayModel'
+import { usePublishDayOpen, usePublishReminder } from '@/features/today/dayContext'
+import { dayModel, nextReminder, panelOf, reminderLine, sheliaDone, type Day, type DutyKey, type Panel } from '@/features/today/dayModel'
+import { DonePanel, RestPanel, WaitPanel } from '@/features/today/StatePanels'
 import { PanelHost, focusPanel } from '@/features/today/PanelHost'
 import { Timeline } from '@/features/today/Timeline'
 import { useNow } from '@/features/today/useNow'
 import { useWibDate } from '@/lib/useWibDate'
-import { extRemind } from '@/lib/extension'
+import { extRemind, useExtension } from '@/lib/extension'
 import { getLbAuth, logDone } from '@/lib/logbook'
 import { canTransition } from '@/lib/theme'
 import { cn } from '@/lib/utils'
@@ -69,7 +70,9 @@ function AbsenDay({ date }: { date: string }) {
   const shelia = useToday(!!token)
   const [sentAt, setSentAt] = useState<string | null>(null)
   const [mhConnected, setMhConnected] = useState(false)
-  const [lb, setLb] = useState(() => ({ connected: !!getLbAuth(), sent: false, error: false }))
+  const [mhKnown, setMhKnown] = useState(false) // MagangHub answered today's check at least once
+  const onSentAt = useCallback((s: string | null) => { setSentAt(s); setMhKnown(true) }, [])
+  const [lb, setLb] = useState<{ connected: boolean; sent: boolean; error: boolean; checking?: boolean }>(() => ({ connected: !!getLbAuth(), sent: false, error: false, checking: !!getLbAuth() }))
   const { me } = useRemindMe()
   const now = useNow(30_000)
   const log = logDone({ mhSent: !!sentAt, lbConnected: lb.connected, lbSent: lb.sent })
@@ -80,6 +83,27 @@ function AbsenDay({ date }: { date: string }) {
   const day = dayModel({ date, now, holiday: !!me?.holiday, shelia: { loggedIn: !!token, today: shelia.today }, mh: { connected: mhConnected, sentAt: sentAt?.replace(':', '.') ?? null }, lb })
   // No badge on a weekend or holiday, and none until today's status has loaded.
   usePublishDayOpen(day.ready && !(day.rest && day.rest.kind !== 'leave') ? day.open : null)
+
+  // The rail footer: the next Chrome reminder from the shift times Phoenix already sends to the extension.
+  const ext = useExtension()
+  const last = Array.isArray(shelia.today?.sessions) ? shelia.today.sessions.at(-1) : null
+  const shiftMs = (hms: unknown) => (typeof hms === 'string' && /^\d\d:\d\d/.test(hms) ? Date.parse(`${date}T${hms.slice(0, 5)}:00+07:00`) : null)
+  const endMs = (v: unknown) => (typeof v === 'string' ? Date.parse(/(Z|[+-]\d\d:?\d\d)$/.test(v) ? v : `${v.replace(' ', 'T')}+07:00`) : null)
+  const next = nextReminder({ masukEnd: shiftMs(shelia.shifts[0]?.check_in_end), pulangAt: day.checkOutAt, tutupAt: endMs(last?.shift?.check_out_end_at) }, day, now)
+  usePublishReminder(day.ready ? reminderLine({ ext: !!ext.version, telegram: !!me, day, next }) : null)
+
+  // The completion peak: once, when the last duty finishes while the page is open; never on a reload of a finished day.
+  const settled = day.ready && mhKnown && !lb.checking
+  const seen = useRef<Panel | null>(null)
+  const [peak, setPeak] = useState(false)
+  useEffect(() => {
+    if (!settled) return
+    const before = seen.current
+    seen.current = day.next
+    if (day.next !== 'done' || before === null || before === 'done') return
+    try { if (localStorage.getItem('hariini.peak') === date) return; localStorage.setItem('hariini.peak', date) } catch { /* storage blocked */ }
+    setPeak(true)
+  }, [settled, day.next, date])
 
   // The panel follows the next step, unless the user picked one, or is typing in the shown one when the step changes.
   const [picked, setPicked] = useState<Panel | null>(null)
@@ -113,10 +137,10 @@ function AbsenDay({ date }: { date: string }) {
         <PanelHost show={shown} panels={{
           login: <LoginPage />,
           shelia: token ? <SheliaCard {...shelia} /> : null,
-          log: <MagangHubCard onSentAt={setSentAt} onConnected={setMhConnected} onLogbook={setLb} visible={shown === 'log'} />,
-          wait: <h2 className="text-base font-semibold">Tinggal pulang</h2>,
-          done: <h2 className="text-base font-semibold">Semua beres hari ini</h2>,
-          rest: <h2 className="text-base font-semibold">{day.rest?.label ?? 'Hari libur'}</h2>,
+          log: <MagangHubCard onSentAt={onSentAt} onConnected={setMhConnected} onLogbook={setLb} visible={shown === 'log'} />,
+          wait: day.checkOutAt ? <WaitPanel since={day.checkInAt} at={day.checkOutAt} now={now} /> : null,
+          done: <DonePanel duties={day.duties} peak={peak} />,
+          rest: <RestPanel rest={day.rest} date={date} />,
         }} />
       </div>
       <p className="sr-only" aria-live="polite">{day.ready ? `${said}.` : ''}</p>

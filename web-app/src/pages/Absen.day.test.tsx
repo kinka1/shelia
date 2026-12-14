@@ -18,7 +18,7 @@ vi.mock('@/features/maganghub/MagangHubCard', () => ({
   },
 }))
 const extRemind = vi.fn()
-vi.mock('@/lib/extension', () => ({ extRemind: (m: unknown) => extRemind(m) }))
+vi.mock('@/lib/extension', () => ({ extRemind: (m: unknown) => extRemind(m), useExtension: () => ({ version: null }) }))
 const report = vi.fn()
 vi.mock('@/features/remind/useRemindReport', () => ({ useRemindReport: (p: unknown) => report(p) }))
 

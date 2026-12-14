@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { BrowserRouter, MemoryRouter } from 'react-router-dom'
 import App from '@/App'
 import AppShell from '@/components/AppShell'
-import { usePublishDayOpen } from '@/features/today/dayContext'
+import { usePublishDayOpen, usePublishReminder } from '@/features/today/dayContext'
 import { SessionProvider } from '@/features/session/SessionProvider'
 import { saveSession } from '@/lib/shelia'
 import { stubExt } from '@/test/ext'
@@ -31,6 +31,15 @@ describe('AppShell', () => {
     expect(screen.getByLabelText('2 tugas terbuka')).toBeInTheDocument()
     unmount(); shell(0)
     expect(screen.queryByLabelText(/tugas terbuka/)).toBeNull()
+  })
+
+  it('the rail footer shows the reminder line Hari ini publishes, and nothing before that', () => {
+    const Line = () => { usePublishReminder({ tone: 'aktif', text: 'Pengingat aktif · Berikutnya 17.00, absen pulang.' }); return <h1>Riwayat</h1> }
+    const { unmount } = shell(null)
+    expect(screen.queryByText(/Pengingat/)).toBeNull()
+    unmount()
+    render(<MemoryRouter initialEntries={['/riwayat']}><SessionProvider><AppShell><Line /></AppShell></SessionProvider></MemoryRouter>)
+    expect(within(screen.getByRole('navigation', { name: 'Menu utama' })).getByText('Pengingat aktif · Berikutnya 17.00, absen pulang.')).toBeInTheDocument()
   })
 
   it('the tab title carries the open count', () => {

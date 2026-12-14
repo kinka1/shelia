@@ -462,7 +462,8 @@ describe('MagangHubCard logbook', () => {
     setup({ lb: () => lbRows([]) })
     const onLogbook = vi.fn()
     render(<MagangHubCard onLogbook={onLogbook} />)
-    await waitFor(() => expect(onLogbook).toHaveBeenLastCalledWith({ connected: true, sent: false, error: false }))
+    expect(onLogbook).toHaveBeenCalledWith({ connected: true, sent: false, error: false, checking: true }) // the page waits for this
+    await waitFor(() => expect(onLogbook).toHaveBeenLastCalledWith({ connected: true, sent: false, error: false, checking: false }))
   })
 })
 

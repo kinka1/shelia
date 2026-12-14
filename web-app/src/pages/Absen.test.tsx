@@ -22,7 +22,7 @@ vi.mock('@/features/maganghub/MagangHubCard', () => ({
 }))
 vi.mock('@/features/remind/useRemindMe', () => ({ useRemindMe: () => ({ me: null, reload: vi.fn() }) }))
 vi.mock('@/features/remind/useRemindReport', () => ({ useRemindReport: () => {} }))
-vi.mock('@/lib/extension', () => ({ extRemind: vi.fn() }))
+vi.mock('@/lib/extension', () => ({ extRemind: vi.fn(), useExtension: () => ({ version: '1.2.7' }) }))
 
 const MON = '2026-12-14'
 const notIn = { status: 'not_checked_in', next_action: 'check_in', sessions: [] }
@@ -96,6 +96,27 @@ describe('Hari ini', () => {
     vi.setSystemTime(new Date('2026-12-19T02:00:00Z')) // Saturday
     ui()
     expect(screen.getByLabelText('open')).toHaveTextContent('null')
+  })
+})
+
+describe('the completion peak', () => {
+  const allIn = { status: 'checked_in', next_action: null, sessions: [{ work_date: MON, check_in_time: `${MON} 07:41:00`, check_out_time: `${MON} 17:05:00`, shift: { check_out_start_at: `${MON} 17:00:00` } }] }
+  afterEach(() => localStorage.clear())
+  it('runs on the change to done, not on a finished load, and once a day', () => {
+    st.today = allIn; st.mh = { connected: true, sentAt: '13:05' }
+    const first = ui()
+    expect(panel('Semua beres hari ini')).toBeVisible()
+    expect(document.querySelector('[data-peak]')).toBeNull() // a reload of a finished day
+    first.unmount()
+    st.mh = { connected: true, sentAt: null }
+    const second = ui()
+    act(() => st.report.sent('13:05'))
+    expect(document.querySelector('[data-peak]')).not.toBeNull()
+    second.unmount()
+    st.mh = { connected: true, sentAt: null }
+    ui()
+    act(() => st.report.sent('13:05'))
+    expect(document.querySelector('[data-peak]')).toBeNull() // already shown today
   })
 })
 
