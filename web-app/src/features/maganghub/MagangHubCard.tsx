@@ -102,7 +102,7 @@ export function MagangHubCard({ onSentAt, onConnected, onLogbook }: {
   function clearForm() {
     const before = { v, point }
     setV(BLANK_V); setPoint(OFFICE)
-    toast('Form dikosongkan', { action: { label: 'Batalkan', onClick: () => { setV(before.v); setPoint(before.point) } } })
+    toast('Form dikosongkan', { duration: 10_000, action: { label: 'Batalkan', onClick: () => { setV(before.v); setPoint(before.point) } } })
   }
   // The token is what proves this is your MagangHub account, so no token, no send.
   const canSend = !!ext.version && mh.status === 'ok'

@@ -92,7 +92,7 @@ export function GenerateLog({ value, onChange, onBusy }: { value: LogTexts; onCh
       const t = period ? await generateLog(...args, period) : await generateLog(...args)
       if ('error' in t) return setErr(t.error)
       onChange(t)
-      toast.success(`Dibuat dari ${c.commits.length} commit. Periksa sebelum mengirim.`, { action: { label: 'Batalkan', onClick: () => onChange(before) } })
+      toast.success(`Dibuat dari ${c.commits.length} commit. Periksa sebelum mengirim.`, { duration: 10_000, action: { label: 'Batalkan', onClick: () => onChange(before) } })
     } finally { running.current = false; setBusy(false) }
   }
 

@@ -5,8 +5,10 @@ import { useTheme } from '@/lib/theme'
 type ToasterProps = React.ComponentProps<typeof Sonner>
 
 /**
- * Outlet toast aplikasi. Dipasang sekali di App.tsx dan mengikuti store tema
- * di lib/theme, sumber kebenaran yang sama dengan tombol di menu pengguna.
+ * The app's toast outlet, mounted once in App.tsx. Toasts sit at the bottom right on the
+ * inverse surface (report 06 §3). Sonner styles the toast with its own attribute selectors,
+ * so the surface comes in through its CSS variables and the rest needs `!`.
+ * Toasts with an undo action pass `duration: 10_000` themselves.
  */
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme } = useTheme()
@@ -15,14 +17,22 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme={theme}
       className="toaster group"
-      position="top-right"
-      richColors
+      position="bottom-right"
+      duration={4500}
+      visibleToasts={3}
       closeButton
+      style={{
+        '--normal-bg': 'hsl(var(--inverse))',
+        '--normal-text': 'hsl(var(--inverse-foreground))',
+        '--normal-border': 'transparent',
+        '--border-radius': 'var(--radius)',
+      } as React.CSSProperties}
       toastOptions={{
         classNames: {
-          toast:
-            'group toast group-[.toaster]:bg-card group-[.toaster]:text-card-foreground group-[.toaster]:border-border group-[.toaster]:shadow-lg',
-          description: 'group-[.toast]:text-muted-foreground',
+          toast: '!shadow-[0_12px_32px_rgb(0_0_0/.22)]',
+          description: '!text-inverse-foreground/80',
+          actionButton: '!bg-transparent !text-inverse-link !font-semibold focus-visible:outline-inverse-link',
+          closeButton: 'focus-visible:outline-inverse-link',
         },
       }}
       {...props}

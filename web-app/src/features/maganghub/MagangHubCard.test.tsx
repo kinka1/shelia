@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Toaster, toast } from 'sonner'
 import { MagangHubCard } from './MagangHubCard'
 import { stubExt } from '@/test/ext'
@@ -340,6 +340,20 @@ describe('MagangHubCard Kosongkan', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Batalkan' }))
     expect(screen.getByRole('textbox', { name: 'Aktivitas' })).toHaveValue('aku')
     near(shown(), { latitude: -6.2, longitude: 106.8 })
+  })
+
+  it('the undo toast stays for 10 s, not the default 4.5 s', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      localStorage.setItem('maganghub.draft', draft)
+      setup()
+      render(<><MagangHubCard /><Toaster /></>)
+      await screen.findByLabelText('Tanggal')
+      fireEvent.click(screen.getByRole('button', { name: 'Kosongkan' }))
+      await screen.findByRole('button', { name: 'Batalkan' })
+      await act(async () => { vi.advanceTimersByTime(6000) })
+      expect(screen.getByRole('button', { name: 'Batalkan' })).toBeInTheDocument()
+    } finally { vi.useRealTimers() }
   })
 })
 
