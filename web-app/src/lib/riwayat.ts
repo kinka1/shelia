@@ -130,3 +130,73 @@ export async function fetchMhMonth(period: string): Promise<{ status: MhStatus; 
   // ponytail: page cap, so an old month stops after MAX_PAGES requests; it says so instead of showing 0.
   return { status: 'ok', logs, error: 'Log yang lebih lama tidak dimuat; sebagian tanda ✓ mungkin tidak tampil.' }
 }
+
+// ── One state per day (redesign): duties as marks, problems first ──────────────────────────────────────
+export type Mark = 'done' | 'missing' | 'rejected' | 'unknown' | 'excused'
+export type DayKind = 'lengkap' | 'belum' | 'tindakan' | 'off' | 'today' | 'later'
+export type LbRow = { date: string; start: string; end: string; activities: string; review: string }
+export type RDay = {
+  date: string; kind: DayKind; marks: { masuk: Mark; log: Mark; logbook?: Mark; pulang: Mark }
+  word?: string; late: boolean; sessions: SheliaRow[]; log: MhLog | null; lb: LbRow | null; missedOut: boolean; name: string
+}
+export type MonthInput = { period: string; today: string; shelia: SheliaRow[] | 'unknown'; logs: MhLog[] | 'unknown'; lb: LbRow[] | 'unknown' | 'none' }
+
+const DAY_NAMES = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu']
+const MONTH_NAMES = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
+export const KIND_LABEL: Record<DayKind, string> = {
+  lengkap: 'Lengkap', belum: 'Belum lengkap', tindakan: 'Perlu tindakan', off: 'Tidak dihitung', today: 'Hari ini', later: 'Nanti',
+}
+const PRESENT: Bucket[] = ['hadir', 'terlambat', 'dinas']
+
+/** Days, counts and the "Perlu tindakan" list of one month. An unknown source (not connected or failed) is never
+ *  "missing": its duty is left out of the day's decision, so a day is Belum lengkap only for a known missing duty. */
+export function riwayatMonth(i: MonthInput) {
+  const [y, m] = i.period.split('-').map(Number)
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate()
+  const days: RDay[] = Array.from({ length: last }, (_, n) => {
+    const date = `${i.period}-${pad(n + 1)}`
+    const sessions = i.shelia === 'unknown' ? [] : i.shelia.filter((r) => r.attendance_date?.slice(0, 10) === date)
+    const log = i.logs === 'unknown' ? null : i.logs.find((l) => l.date === date) ?? null
+    const lb = Array.isArray(i.lb) ? i.lb.find((r) => r.date === date) ?? null : null
+    const buckets = sessions.map((r) => bucketOf(r.status, r.check_in?.status))
+    const leave = buckets.length > 0 && buckets.every((b) => b === 'cuti' || b === 'izin')
+    const checkedIn = sessions.some((r) => r.check_in?.check_in_time) || buckets.some((b) => PRESENT.includes(b))
+    const checkedOut = sessions.some((r) => r.check_out?.check_out_time)
+    const past = date < i.today
+    const missedOut = past && checkedIn && !checkedOut && !leave
+    const shelia = (done: boolean): Mark => (i.shelia === 'unknown' ? 'unknown' : leave ? 'excused' : done ? 'done' : 'missing')
+    const marks: RDay['marks'] = {
+      masuk: shelia(checkedIn),
+      log: i.logs === 'unknown' ? 'unknown' : !log ? 'missing' : log.status === 'REJECTED' ? 'rejected' : 'done',
+      ...(i.lb !== 'none' && { logbook: i.lb === 'unknown' ? 'unknown' : lb ? 'done' : 'missing' }),
+      pulang: shelia(checkedOut),
+    }
+    const due = Object.values(marks).filter((x) => x !== 'unknown' && x !== 'excused')
+    const holiday = holidayName(date)
+    const off = weekday(date) >= 5 || !!holiday
+    let kind: DayKind, word: string | undefined
+    if (off) { kind = 'off'; word = holiday ? `Libur ${holiday}` : DAY_NAMES[weekday(date)] }
+    else if (date > i.today) kind = 'later'
+    else if (marks.log === 'rejected') { kind = 'tindakan'; word = 'Log ditolak' }
+    else if (missedOut) { kind = 'tindakan'; word = 'Belum check-out' }
+    else if (due.every((x) => x === 'done')) kind = 'lengkap'
+    else kind = date === i.today ? 'today' : 'belum'
+    if (leave && !word) word = buckets.includes('cuti') ? 'Cuti' : 'Izin'
+    const done = due.filter((x) => x === 'done').length
+    const name = `${DAY_NAMES[weekday(date)]}, ${n + 1} ${MONTH_NAMES[m - 1]}. ${KIND_LABEL[kind]}.${off || kind === 'later' ? '' : ` ${done} dari ${due.length} tugas.`}`
+    return { date, kind, marks, word, late: buckets.includes('terlambat'), sessions, log, lb, missedOut, name }
+  })
+  const counted = days.filter((d) => d.kind !== 'off' && d.kind !== 'later' && (d.date < i.today || d.kind === 'lengkap'))
+  return {
+    days,
+    counts: {
+      lengkap: counted.filter((d) => d.kind === 'lengkap').length,
+      workDays: counted.length,
+      tindakan: days.filter((d) => d.kind === 'tindakan').length,
+      logs: i.logs === 'unknown' ? null : days.filter((d) => d.log).length,
+      lb: Array.isArray(i.lb) ? days.filter((d) => d.lb).length : null,
+      late: i.shelia === 'unknown' ? null : days.filter((d) => d.late).length,
+    },
+    actions: days.filter((d) => d.kind === 'tindakan').reverse(),
+  }
+}
