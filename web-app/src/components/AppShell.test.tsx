@@ -24,6 +24,21 @@ describe('AppShell', () => {
     expect(screen.getByRole('heading', { name: 'Log API' })).toBeVisible()
   })
 
+  it('a rail click cross-fades: the route changes inside a view transition', () => {
+    const start = vi.fn((cb: () => void) => { cb(); return { ready: Promise.resolve(), finished: Promise.resolve() } })
+    Object.assign(document, { startViewTransition: start })
+    window.matchMedia = (() => ({ matches: false, addEventListener() {} })) as unknown as typeof window.matchMedia
+    try {
+      saveSession('t', { full_name: 'Budi' })
+      render(<MemoryRouter initialEntries={['/log-api']}><SessionProvider><App /></SessionProvider></MemoryRouter>)
+      fireEvent.click(screen.getByRole('link', { name: 'Riwayat' }))
+      expect(start).toHaveBeenCalledTimes(1)
+      expect(screen.getByRole('link', { name: 'Riwayat' })).toHaveAttribute('aria-current', 'page')
+      fireEvent.click(screen.getByRole('link', { name: 'Absen' }), { ctrlKey: true }) // new tab: the browser's job
+      expect(start).toHaveBeenCalledTimes(1)
+    } finally { delete (document as { startViewTransition?: unknown }).startViewTransition }
+  })
+
   it('shows Ubah Absen only to a Superadmin', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}')))
     saveSession('t', { full_name: 'Andi', role_name: 'Superadmin' })

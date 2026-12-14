@@ -14,7 +14,11 @@ export default function ThemeToggle() {
     <Button
       variant="ghost"
       size="icon"
-      onClick={() => setTheme(NEXT[theme])}
+      onClick={(e) => {
+        // The button's centre, not the pointer: a keyboard press has no pointer position.
+        const r = e.currentTarget.getBoundingClientRect()
+        setTheme(NEXT[theme], { x: r.left + r.width / 2, y: r.top + r.height / 2 })
+      }}
       aria-label={`Tema: ${LABEL[theme]}. Ketuk untuk ganti ke ${LABEL[NEXT[theme]]}`}
       title={`Tema: ${LABEL[theme]}`}
     >

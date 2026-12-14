@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from 'react'
-import { NavLink, useLocation } from 'react-router-dom'
+import { useState, type MouseEvent, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
+import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { Menu } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
@@ -13,6 +14,7 @@ import { TelegramFooter } from '@/features/remind/TelegramFooter'
 import { useRemindMe } from '@/features/remind/useRemindMe'
 import { todayWIB } from '@/lib/dailyLog'
 import { remindHoliday } from '@/lib/remindApi'
+import { canTransition } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 
 const SECTIONS = [
@@ -46,6 +48,15 @@ const initials = (name: string) =>
   name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase()
 
 function Rail({ onNavigate, invite, admin }: { onNavigate?: () => void; invite?: string | null; admin: boolean }) {
+  const navigate = useNavigate()
+  // A 200 ms cross-fade between pages (index.css). BrowserRouter ignores NavLink's viewTransition prop, so the
+  // rail starts the transition itself. Modified clicks open a tab: that stays the browser's job.
+  const go = (e: MouseEvent<HTMLAnchorElement>, to: string) => {
+    onNavigate?.()
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !canTransition()) return
+    e.preventDefault()
+    document.startViewTransition(() => flushSync(() => navigate(to)))
+  }
   return (
     <nav aria-label="Menu utama" className="flex h-full flex-col bg-sidebar px-3 py-4 text-sidebar-foreground">
       <div className="flex items-center gap-3 px-2 pb-4 pt-1 text-base font-bold text-white">
@@ -60,7 +71,7 @@ function Rail({ onNavigate, invite, admin }: { onNavigate?: () => void; invite?:
               key={i.to}
               to={i.to}
               end
-              onClick={onNavigate}
+              onClick={(e) => go(e, i.to)}
               className={({ isActive }) =>
                 cn(
                   'group flex h-10 items-center gap-3 rounded-[8px] px-3 text-sm transition-colors hover:bg-sidebar-accent hover:text-white',

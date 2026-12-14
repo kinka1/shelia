@@ -190,6 +190,17 @@
   }
 }
 
+/* Page change: a short cross-fade. The theme switch (html.theming) uses a growing circle instead (lib/theme.ts). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--dur-fade);
+}
+html.theming::view-transition-old(root),
+html.theming::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
 /* react-day-picker: brand the accent to the design tokens */
 .rdp-brand {
   --rdp-accent-color: hsl(var(--primary));
