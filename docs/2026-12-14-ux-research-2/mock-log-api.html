@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log API · Phoenix (mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #FAFAFA; --fg: #071437; --card: #fff; --header: #fff; --line: #E6E6EE; --muted: #646D87; --input: #9194A8;
+    --chip: #F4F4F6; --soft: #F7F7F9; --conn: #E3E4EA; --cur: #0062D60D;
+    --primary: #0062D6; --primary-ink: #0060D1; --ring: #0062D6;
+    --success: #17C653; --success-ink: #0F7A35; --success-soft: #17C6531A;
+    --warning-ink: #9F5704; --warning-soft: #F6B10024; --ai: #5B21B6; --ai-soft: #7239EA14;
+    --rail: #1E1E2D; --rail-fg: #9899AC; --rail-acc: #2A2A3C;
+    --ease: cubic-bezier(.2,.8,.2,1); --spring: cubic-bezier(.34,1.56,.64,1);
+  }
+  [data-theme=dark] {
+    --bg: #0E0E15; --fg: #ECEDF5; --card: #16161F; --header: #13131B; --line: #272734; --muted: #9EA1B6; --input: #545870;
+    --chip: #20202B; --soft: #1C1C26; --conn: #2C2C3A; --cur: #3D8BFF14;
+    --primary: #1F6FEB; --primary-ink: #7DB2FF; --ring: #5B9BFF;
+    --success-ink: #4ADE80; --success-soft: #17C65324; --warning-ink: #F5C04F; --warning-soft: #F6B1001F;
+    --ai: #C4A6FF; --ai-soft: #7239EA2E; --rail: #0A0A10; --rail-acc: #1C1C28;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body { font: 14px/1.5 Inter, system-ui, sans-serif; color: var(--fg); background: var(--bg); font-feature-settings: 'tnum' 1, 'cv11' 1; overflow-x: hidden; }
+  button { font: inherit; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 8px; }
+
+  .rail { position: fixed; inset: 0 auto 0 0; width: 210px; background: var(--rail); color: var(--rail-fg); padding: 16px 12px; display: flex; flex-direction: column; }
+  .brand { display: flex; align-items: center; gap: 10px; color: #fff; font-weight: 700; font-size: 15px; padding: 4px 8px 16px; }
+  .brand i { width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg,#FF9A3D,#E8461E); display: block; }
+  .nav { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border-radius: 8px; font-size: 14px; margin-top: 2px; transition: background .2s; }
+  .nav:hover { background: var(--rail-acc); }
+  .nav .n { flex: 1; } .nav.on { background: var(--rail-acc); color: #fff; font-weight: 600; }
+  .nav b { width: 8px; height: 8px; border-radius: 50%; background: #9899AC80; } .nav.on b { background: #1A85FF; }
+  .badge { font-size: 12px; font-weight: 600; background: #F6B10033; color: #FFD27A; border-radius: 999px; padding: 0 8px; min-width: 22px; text-align: center; transition: opacity .3s, transform .3s var(--spring); }
+  .badge.gone { opacity: 0; transform: scale(.4); }
+  .railfoot { margin-top: auto; border-top: 1px solid #2D2D40; padding: 12px 10px 4px; font-size: 13px; }
+  .railfoot strong { color: #fff; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .railfoot strong i { width: 7px; height: 7px; border-radius: 50%; background: #17C653; }
+  .railfoot.quiet strong i { background: #9899AC; animation: none; }
+
+  .main { margin-left: 210px; min-height: 100%; }
+  header { position: sticky; top: 0; z-index: 5; height: 56px; display: flex; align-items: center; gap: 14px; padding: 0 24px; background: color-mix(in srgb, var(--header) 85%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  header .sp { flex: 1; }
+  .clock { font-weight: 600; color: var(--fg); display: inline-flex; align-items: center; gap: 6px; }
+  .icon { width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: var(--muted); display: grid; place-items: center; transition: background .2s, color .2s; }
+  .icon:hover { background: var(--chip); color: var(--fg); }
+  .av { width: 32px; height: 32px; border-radius: 50%; background: #0062D61A; color: var(--primary-ink); display: grid; place-items: center; font-weight: 600; font-size: 12px; }
+  .page { padding: 24px 24px 110px; max-width: 1240px; }
+  .title { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
+  .title h1 { font-size: 20px; font-weight: 600; letter-spacing: -.01em; } .title .date { font-size: 14px; color: var(--muted); } .title .sp { flex: 1; }
+  .prog { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .seg { display: flex; gap: 4px; } .seg i { width: 30px; height: 6px; border-radius: 3px; background: var(--conn); display: block; overflow: hidden; }
+  .seg i b { display: block; height: 100%; background: var(--success); transform: scaleX(0); transform-origin: left; transition: transform .6s var(--ease); }
+  .seg i.on b { transform: scaleX(1); }
+  .roll { display: inline-grid; overflow: hidden; vertical-align: bottom; } .roll > span { grid-area: 1 / 1; }
+  .roll .in { animation: rollIn .38s var(--ease); } .roll .out { animation: rollOut .38s var(--ease) forwards; }
+  @keyframes rollIn { from { transform: translateY(100%); opacity: 0; } }
+  @keyframes rollOut { to { transform: translateY(-100%); opacity: 0; } }
+
+  .grid { display: grid; grid-template-columns: 400px 1fr; gap: 20px; align-items: start; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  .hd { display: flex; align-items: center; gap: 10px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+  .hd h2 { font-size: 16px; font-weight: 600; } .hd small { color: var(--muted); font-size: 13px; } .hd .sp { flex: 1; }
+  .pill { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 10px; display: inline-flex; gap: 6px; align-items: center; }
+  .pill.live { background: var(--success-soft); color: var(--success-ink); } .pill.live i { width: 6px; height: 6px; border-radius: 50%; background: var(--success); animation: beat 1.6s infinite; }
+  @keyframes beat { 0% { box-shadow: 0 0 0 0 #17C65366; } 70% { box-shadow: 0 0 0 6px #17C65300; } 100% { box-shadow: 0 0 0 0 #17C65300; } }
+
+  /* Day list */
+  .day { padding: 8px 0; }
+  .row { display: grid; grid-template-columns: 64px 28px 1fr; align-items: center; column-gap: 10px; padding: 12px 20px 12px 16px; position: relative; transition: background .4s; }
+  .row .time { font-size: 13px; font-weight: 600; color: var(--muted); text-align: right; line-height: 1.3; }
+  .dot { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; position: relative; z-index: 1; background: var(--card); border: 2px solid #C5C7D3; transition: border-color .3s, background .3s; }
+  .dot.open { border-color: var(--primary); }
+  .row.cur .dot.open::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid var(--primary); opacity: 0; animation: halo 2s var(--ease) infinite; }
+  @keyframes halo { 0% { transform: scale(.7); opacity: .6; } 100% { transform: scale(1.25); opacity: 0; } }
+  .dot.done { background: var(--success); border-color: var(--success); }
+  .dot svg { width: 14px; height: 14px; fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .dot.anim { animation: pop .5s var(--spring); } .dot.anim svg path { stroke-dasharray: 20; stroke-dashoffset: 20; animation: draw .45s .15s var(--ease) forwards; }
+  .dot.anim::before { content: ''; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid var(--success); animation: ripple .7s var(--ease) forwards; }
+  @keyframes pop { 0% { transform: scale(.6); } 100% { transform: scale(1); } }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  @keyframes ripple { from { transform: scale(1); opacity: .8; } to { transform: scale(2.2); opacity: 0; } }
+  .row::before { content: ''; position: absolute; left: 105px; top: 0; bottom: 0; width: 2px; background: var(--conn); }
+  .day > .row:first-child::before, .day > .now:first-child + .row::before { top: 50%; } .day > .row:last-child::before { bottom: 50%; }
+  .row.cur { background: var(--cur); }
+  .row p { font-size: 12px; color: var(--muted); transition: color .3s; } .row strong { display: block; font-size: 15px; font-weight: 600; line-height: 1.35; }
+  .row.isdone p { color: var(--success-ink); }
+  .now { display: grid; grid-template-columns: 64px 28px 1fr; column-gap: 10px; padding: 0 20px 0 16px; align-items: center; height: 22px; position: relative; view-transition-name: now; }
+  .now::before { content: ''; position: absolute; left: 105px; top: 0; bottom: 0; width: 2px; background: var(--conn); }
+  .now span { font-size: 11px; font-weight: 700; color: var(--primary-ink); text-align: right; }
+  .now i { height: 2px; background: var(--primary); grid-column: 2 / 4; display: block; position: relative; z-index: 1; border-radius: 2px; }
+  .now i::before { content: ''; position: absolute; left: 7px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); }
+  .cardfoot { padding: 12px 20px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+
+  .month { padding: 14px 20px 16px; }
+  .month .top { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
+  .month h2 { font-size: 14px; font-weight: 600; } .month small { font-size: 13px; color: var(--muted); }
+  .cal { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .cal span { height: 30px; border-radius: 6px; display: grid; place-items: center; font-size: 12px; font-weight: 600; transition: background .5s, color .5s, box-shadow .5s; }
+  .cal .ok { background: var(--success-soft); color: var(--success-ink); }
+  .cal .half { background: var(--warning-soft); color: var(--warning-ink); }
+  .cal .today { box-shadow: inset 0 0 0 2px var(--primary); color: var(--primary-ink); }
+  .cal .later { background: var(--chip); color: var(--muted); font-weight: 500; }
+  .cal .glow { animation: glow 1.6s var(--ease); }
+  @keyframes glow { 0% { box-shadow: 0 0 0 0 #17C65399; transform: scale(1); } 30% { transform: scale(1.12); } 100% { box-shadow: 0 0 0 10px #17C65300; transform: scale(1); } }
+
+  .btn { border: 0; border-radius: 8px; height: 36px; padding: 0 16px; font-weight: 600; font-size: 14px; background: var(--primary); color: #fff; display: inline-flex; align-items: center; justify-content: center; gap: 10px; white-space: nowrap; transition: transform .12s, filter .2s, opacity .2s, box-shadow .2s; position: relative; overflow: hidden; }
+  .btn:hover { filter: brightness(1.08); box-shadow: 0 2px 6px #0714371F; } .btn:active { transform: scale(.97); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; filter: none; }
+  .btn.lg { height: 44px; padding: 0 20px; font-size: 15px; }
+  .btn.o { background: var(--card); color: var(--fg); border: 1px solid var(--input); height: 32px; padding: 0 12px; font-size: 13px; }
+  .btn.o:hover { box-shadow: none; background: var(--chip); }
+  .btn.g { background: transparent; color: var(--fg); } .btn.g:hover { background: var(--chip); box-shadow: none; }
+  .btn .sheen { position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, #ffffff55 50%, transparent 70%); transform: translateX(-120%); }
+  .btn.ready .sheen { animation: sheen 1.1s .2s var(--ease); }
+  @keyframes sheen { to { transform: translateX(120%); } }
+  kbd { font: 600 11px Inter; background: #FFFFFF2E; border-radius: 4px; padding: 1px 6px; }
+  .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .7s linear infinite; display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .panel { view-transition-name: panel; }
+  ::view-transition-old(panel) { animation: pOut .22s var(--ease) both; }
+  ::view-transition-new(panel) { animation: pIn .42s var(--ease) both; }
+  @keyframes pOut { to { opacity: 0; transform: translateY(-6px); filter: blur(3px); } }
+  @keyframes pIn { from { opacity: 0; transform: translateY(10px); filter: blur(4px); } }
+  ::view-transition-group(now) { animation-duration: .6s; animation-timing-function: var(--ease); }
+  html.theming::view-transition-old(root), html.theming::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+  .body { padding: 18px 20px 20px; }
+  .meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+  .meta span { background: var(--chip); border-radius: 6px; padding: 3px 8px; } .meta a { color: var(--primary-ink); font-weight: 600; margin-left: 4px; cursor: pointer; }
+  .stage { margin: 14px 0 0; display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; color: var(--ai); background: var(--ai-soft); border-radius: 8px; padding: 9px 12px; transition: background .4s, color .4s; }
+  .stage.ok { color: var(--success-ink); background: var(--success-soft); }
+  .src { margin: 12px 0 4px; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 13px; }
+  .src .t { display: flex; justify-content: space-between; font-weight: 600; margin-bottom: 4px; } .src .t a { color: var(--primary-ink); }
+  .src ul { padding: 0; } .src li { list-style: none; color: var(--muted); padding: 2px 0; animation: slideIn .4s var(--ease) both; } .src li b { font-weight: 600; color: var(--fg); margin-right: 8px; }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(-8px); } }
+  .field { margin-top: 14px; }
+  .fl { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 13px; font-weight: 600; }
+  .ai { font-size: 11px; font-weight: 600; color: var(--ai); background: var(--ai-soft); border-radius: 4px; padding: 1px 6px; opacity: 0; transform: scale(.8); transition: opacity .3s, transform .3s var(--spring); }
+  .ai.on { opacity: 1; transform: none; } .ai.edited { color: var(--primary-ink); background: var(--cur); }
+  .fl .sp { flex: 1; } .fl .n { font-size: 12px; color: var(--muted); font-weight: 600; transition: color .3s; } .fl .n.ok { color: var(--success-ink); animation: pop .35s var(--spring); }
+  .fl a { font-size: 12px; color: var(--primary-ink); font-weight: 600; cursor: pointer; }
+  .ta { border: 1px solid var(--input); border-radius: 8px; padding: 10px 12px; font-size: 14px; line-height: 1.6; min-height: 70px; outline: none; transition: border-color .2s, box-shadow .2s; white-space: pre-wrap; }
+  .ta:focus { border-color: var(--primary); box-shadow: 0 0 0 3px #0062D633; }
+  .ta.typing::after { content: ''; display: inline-block; width: 2px; height: 1.1em; background: var(--primary); vertical-align: -2px; margin-left: 1px; animation: caret .8s steps(1) infinite; }
+  @keyframes caret { 50% { opacity: 0; } }
+  .shim { height: 10px; border-radius: 5px; margin: 6px 0; background: linear-gradient(90deg, var(--chip) 0%, var(--line) 50%, var(--chip) 100%); background-size: 200% 100%; animation: shim 1.2s linear infinite; }
+  @keyframes shim { to { background-position: -200% 0; } }
+  .dests { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .dest { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; transition: border-color .4s, background .4s; }
+  .dest.sent { border-color: color-mix(in srgb, var(--success) 45%, transparent); background: var(--success-soft); }
+  .dest .t { display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 14px; }
+  .dest .s { font-size: 12px; font-weight: 600; color: var(--muted); background: var(--chip); border-radius: 999px; padding: 1px 8px; display: inline-flex; gap: 6px; align-items: center; }
+  .dest.sent .s { color: var(--success-ink); background: transparent; }
+  .dest p { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .foot { display: flex; align-items: center; gap: 12px; margin-top: 16px; min-height: 48px; }
+  .foot .sp { flex: 1; } .foot .hint { font-size: 12px; color: var(--muted); text-align: right; }
+  .undo { display: flex; align-items: center; gap: 14px; width: 100%; background: #1E1E2D; color: #fff; border-radius: 10px; padding: 8px 10px 8px 12px; animation: pIn .35s var(--ease); }
+  .undo svg { width: 34px; height: 34px; transform: rotate(-90deg); } .undo circle { fill: none; stroke-width: 3; }
+  .undo .bg { stroke: #ffffff26; } .undo .fg { stroke: #5B9BFF; stroke-linecap: round; stroke-dasharray: 88; animation: count 10s linear forwards; }
+  @keyframes count { to { stroke-dashoffset: 88; } }
+  .undo .txt { flex: 1; font-size: 14px; } .undo .txt b { font-weight: 600; }
+  .undo .btn.g { color: #fff; } .undo .btn.g:hover { background: #ffffff1A; }
+
+  .cam { height: 300px; border-radius: 10px; background: linear-gradient(180deg, #343A50, #23273A); position: relative; display: grid; place-items: center; overflow: hidden; }
+  .cam .noise { position: absolute; inset: -50%; background: radial-gradient(circle at 30% 30%, #ffffff10, transparent 40%), radial-gradient(circle at 70% 60%, #8EC2FF14, transparent 45%); animation: drift 8s ease-in-out infinite alternate; }
+  @keyframes drift { to { transform: translate(6%, -4%) rotate(8deg); } }
+  .cam svg.oval { width: 170px; height: 221px; position: relative; } .cam ellipse { fill: none; stroke: #FFFFFFAA; stroke-width: 3; stroke-dasharray: 10 8; animation: march 1.4s linear infinite; transition: stroke .3s; }
+  @keyframes march { to { stroke-dashoffset: -36; } }
+  .cam.match ellipse { stroke: #17C653; stroke-dasharray: none; animation: none; }
+  .cam .scanline { position: absolute; left: 0; right: 0; top: 0; height: 60px; background: linear-gradient(180deg, transparent, #5B9BFF55, transparent); opacity: 0; }
+  .cam.scan .scanline { opacity: 1; animation: scan 1.3s var(--ease) 1; }
+  @keyframes scan { from { transform: translateY(-60px); } to { transform: translateY(300px); } }
+  .cam .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+  .cam.flashing .flash { animation: flash .45s ease-out; }
+  @keyframes flash { 0% { opacity: .9; } 100% { opacity: 0; } }
+  .cam .guide { position: absolute; bottom: 14px; left: 0; right: 0; text-align: center; color: #FFFFFFCC; font-size: 13px; font-weight: 500; transition: color .3s; }
+  .cam.match .guide { color: #6EE7A0; }
+  .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0 4px; }
+  .facts div { background: var(--soft); border-radius: 8px; padding: 10px 12px; } .facts p { font-size: 12px; color: var(--muted); } .facts strong { font-size: 14px; font-weight: 600; }
+
+  .waitp { padding: 36px 40px; display: grid; grid-template-columns: 120px 1fr; gap: 28px; align-items: center; }
+  .waitp h2 { font-size: 22px; font-weight: 600; } .waitp p { color: var(--muted); margin: 6px 0 16px; font-size: 15px; }
+  .clockring { width: 120px; height: 120px; position: relative; } .clockring svg { width: 120px; height: 120px; transform: rotate(-90deg); }
+  .clockring circle { fill: none; stroke-width: 8; } .clockring .bg { stroke: var(--conn); } .clockring .fg { stroke: var(--primary); stroke-linecap: round; stroke-dasharray: 327; stroke-dashoffset: 327; animation: fillTo 1.2s .2s var(--ease) forwards; }
+  @keyframes fillTo { to { stroke-dashoffset: 30; } }
+  .clockring .lbl { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; font-weight: 700; font-size: 20px; line-height: 1.1; } .clockring .lbl small { display: block; font-size: 11px; color: var(--muted); font-weight: 600; }
+
+  .doneCard { padding: 40px 40px 36px; position: relative; overflow: hidden; }
+  .doneCard::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, #17C65314 50%, transparent 65%); transform: translateX(-100%); animation: sheen 1.6s 1.3s var(--ease) forwards; pointer-events: none; }
+  .peak { width: 120px; height: 120px; position: relative; margin-bottom: 18px; }
+  .peak svg { width: 120px; height: 120px; }
+  .peak .arc { fill: none; stroke: var(--success); stroke-width: 9; stroke-linecap: round; stroke-dasharray: 76 400; stroke-dashoffset: 76; animation: arc .45s var(--ease) forwards; }
+  @keyframes arc { to { stroke-dashoffset: 0; } }
+  .peak .chk { fill: none; stroke: var(--success); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 60; stroke-dashoffset: 60; animation: draw .5s .95s var(--ease) forwards; }
+  .peak::after { content: ''; position: absolute; inset: 10px; border-radius: 50%; animation: halo2 1.4s 1.1s var(--ease); }
+  @keyframes halo2 { 0% { box-shadow: 0 0 0 0 #17C65366; } 100% { box-shadow: 0 0 0 26px #17C65300; } }
+  .doneCard h2 { font-size: 24px; font-weight: 600; letter-spacing: -.01em; animation: rise .5s 1s var(--ease) both; }
+  .doneCard .lead { color: var(--muted); font-size: 15px; margin: 4px 0 22px; animation: rise .5s 1.1s var(--ease) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+  .proof { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .proof div { display: flex; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--line); font-size: 14px; animation: rise .45s var(--ease) both; animation-delay: calc(1.25s + var(--i) * 90ms); } .proof div:last-child { border-bottom: 0; }
+  .proof span { color: var(--muted); } .proof b { font-weight: 600; }
+  .next { margin-top: 18px; font-size: 14px; color: var(--muted); animation: rise .5s 1.8s var(--ease) both; } .next b { color: var(--fg); }
+
+  .toasts { position: fixed; right: 24px; bottom: 84px; display: grid; gap: 8px; z-index: 20; }
+  .toast { background: #1E1E2D; color: #fff; border-radius: 10px; padding: 12px 16px; font-size: 14px; display: flex; gap: 14px; align-items: center; box-shadow: 0 12px 30px #00000038; animation: toastIn .45s var(--spring); position: relative; overflow: hidden; }
+  .toast a { color: #8EC2FF; font-weight: 600; cursor: pointer; }
+  .toast::after { content: ''; position: absolute; left: 0; bottom: 0; height: 2px; background: #5B9BFF; animation: life 4.5s linear forwards; }
+  .toast.bye { animation: toastOut .3s var(--ease) forwards; }
+  @keyframes toastIn { from { opacity: 0; transform: translateY(16px) scale(.96); } }
+  @keyframes toastOut { to { opacity: 0; transform: translateX(24px); } }
+  @keyframes life { from { width: 100%; } to { width: 0; } }
+
+  .demo { white-space: nowrap; position: fixed; left: calc(50% + 105px); transform: translateX(-50%); bottom: 18px; z-index: 30; display: flex; align-items: center; gap: 6px; background: #12121Acc; backdrop-filter: blur(12px); border: 1px solid #ffffff1f; border-radius: 999px; padding: 6px 6px 6px 14px; color: #C9CBD8; font-size: 12px; box-shadow: 0 10px 30px #0000004d; }
+  .demo b { color: #fff; font-weight: 600; margin-right: 6px; }
+  .demo button { border: 0; background: #ffffff14; color: #fff; border-radius: 999px; height: 28px; padding: 0 12px; font-size: 12px; font-weight: 600; }
+  .demo button:hover { background: #ffffff26; } .demo button.main { background: #1F6FEB; }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+<style>
+  /* ===== Log API extension. The block above is the prototype, verbatim. Only new rules here. ===== */
+  :root {
+    --danger: #F8285A; --danger-ink: #C60633; --danger-soft: #F8285A12; --wait-soft: #0062D61F;
+    --code: #1B1B28; --code-fg: #E7E7EE; --code-muted: #B4B5C6; --code-chip: #34344B;
+    --code-key: #80BBFF; --code-string: #75D797; --code-number: #FFCC4D;
+    --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  }
+  [data-theme=dark] { --danger-ink: #FA577D; --danger-soft: #F8285A21; --wait-soft: #3D8BFF26; --code: #0B0B12; }
+
+  /* Gallery: three frames on one sheet. transform makes each frame the box for the fixed rail. */
+  html, body { height: auto; }
+  body { overflow-x: auto; background: #E4E5EC; }
+  .gallery { padding: 40px; display: grid; gap: 64px; width: max-content; }
+  .intro h1 { font-size: 22px; font-weight: 600; letter-spacing: -.01em; } .intro p { color: #4B5675; max-width: 980px; margin-top: 4px; }
+  .flabel { font-size: 14px; color: #4B5675; margin-bottom: 12px; max-width: 1440px; } .flabel b { color: #071437; font-weight: 600; }
+  .frame { position: relative; width: 1440px; overflow: hidden; transform: translateZ(0); background: var(--bg); color: var(--fg); border-radius: 14px; box-shadow: 0 24px 60px #0714372e, 0 0 0 1px #0714371a; }
+  .frame .main { min-height: 0; }
+  .frame .page { padding-bottom: 40px; }
+  .frame .toasts { bottom: 24px; }
+  .ico { width: 14px; height: 14px; flex: none; }
+  .grow { flex: 1; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* Title row and tools */
+  .title .date b { color: var(--fg); font-weight: 600; } .title .date .bad { color: var(--danger-ink); }
+  .tools { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+  .search { position: relative; flex: 0 1 340px; display: block; }
+  .search input { width: 100%; height: 36px; border: 1px solid var(--input); border-radius: 8px; background: var(--card); color: var(--fg); padding: 0 34px; font: inherit; font-size: 14px; outline: none; }
+  .search input::placeholder { color: var(--muted); }
+  .search input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px #0062D633; }
+  .search > .ico { position: absolute; left: 11px; top: 11px; color: var(--muted); }
+  .search kbd { position: absolute; right: 8px; top: 8px; background: var(--chip); color: var(--muted); border: 1px solid var(--line); }
+  .segc { display: inline-flex; gap: 2px; height: 36px; padding: 3px; border-radius: 8px; background: var(--chip); }
+  .segc button { border: 0; background: transparent; border-radius: 6px; padding: 0 12px; font-size: 13px; font-weight: 500; color: var(--muted); }
+  .segc button[aria-pressed=true] { background: var(--card); color: var(--fg); font-weight: 600; box-shadow: 0 1px 2px #0714371f; }
+  .tog { height: 36px; border: 1px solid var(--input); background: var(--card); color: var(--fg); border-radius: 8px; padding: 0 10px 0 12px; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; transition: background .2s, border-color .2s, color .2s; }
+  .tog .n { min-width: 22px; height: 20px; border-radius: 999px; background: var(--danger-soft); color: var(--danger-ink); font-size: 12px; display: grid; place-items: center; padding: 0 6px; }
+  .tog[aria-pressed=true] { border-color: color-mix(in srgb, var(--danger) 55%, transparent); background: var(--danger-soft); color: var(--danger-ink); }
+  .tog[aria-pressed=true] .n { background: var(--danger-ink); color: var(--card); }
+  .result { font-size: 13px; color: var(--muted); } .result b { color: var(--fg); font-weight: 600; } .result a { color: var(--primary-ink); font-weight: 600; margin-left: 8px; cursor: pointer; }
+
+  /* List: one card per user action */
+  .logs { display: grid; grid-template-columns: 480px 1fr; gap: 20px; align-items: start; }
+  .list { min-width: 0; }
+  .grp { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; overflow: hidden; }
+  .grp.bad { border-color: color-mix(in srgb, var(--danger) 32%, var(--line)); }
+  .gh { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 14px; border: 0; background: transparent; color: inherit; text-align: left; }
+  .gh strong { font-size: 14px; font-weight: 600; } .gh small { font-size: 12px; color: var(--muted); }
+  .gh time { font-size: 13px; font-weight: 600; color: var(--muted); }
+  .chev { width: 16px; height: 16px; color: var(--muted); transition: transform .2s var(--ease); }
+  .grp.open .chev { transform: rotate(90deg); }
+  .gi { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; flex: none; position: relative; z-index: 1; }
+  .gi svg { width: 11px; height: 11px; }
+  .gi.ok { background: color-mix(in srgb, var(--success) 16%, var(--card)); color: var(--success-ink); }
+  .gi.bad { background: var(--danger); color: #fff; }
+  .gi.wait { color: var(--primary); }
+  .r { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; row-gap: 1px; width: 100%; padding: 9px 14px 10px 44px; border: 0; border-top: 1px solid var(--line); background: transparent; color: inherit; text-align: left; transition: background .2s; }
+  .r:hover { background: var(--soft); }
+  .r.sel { background: var(--cur); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--primary) 55%, transparent); }
+  .r .t { font-size: 14px; font-weight: 500; }
+  .r .why { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--danger-ink); }
+  .r .m { font: 12px/1.5 var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .r .ms { font: 12px/1.5 var(--mono); color: var(--muted); text-align: right; }
+  .st { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; border-radius: 6px; padding: 2px 8px; white-space: nowrap; align-self: start; justify-self: end; }
+  .st svg { width: 11px; height: 11px; }
+  .st.ok { background: var(--success-soft); color: var(--success-ink); }
+  .st.bad { background: var(--danger-soft); color: var(--danger-ink); }
+  .st.wait { background: var(--wait-soft); color: var(--primary-ink); }
+  .st .spin { width: 10px; height: 10px; border-width: 1.5px; }
+  .lfoot { font-size: 12.5px; color: var(--muted); padding: 6px 4px; }
+  .endnote { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); padding: 14px; border: 1px dashed var(--conn); border-radius: 12px; }
+
+  /* Live arrival: the new card slides in, its row glows once, the pending pill spins */
+  .grp.new { animation: arrive .36s var(--ease) both; }
+  .grp.new .r { animation: newFlash 1.8s .25s var(--ease) both; }
+  @keyframes arrive { from { opacity: 0; transform: translateY(-10px); } }
+  @keyframes newFlash { from { background: color-mix(in srgb, var(--primary) 12%, transparent); } }
+
+  /* Detail panel */
+  .det { position: sticky; top: 72px; overflow: hidden; animation: pIn .32s var(--ease) both; }
+  .dh { padding: 14px 20px 14px; border-bottom: 1px solid var(--line); }
+  .dtop { display: flex; align-items: center; gap: 10px; }
+  .crumb { font-size: 12px; font-weight: 600; color: var(--muted); }
+  .dh h2 { font-size: 18px; font-weight: 600; letter-spacing: -.01em; display: flex; align-items: center; gap: 10px; margin-top: 2px; }
+  .btn.o.done { color: var(--success-ink); border-color: color-mix(in srgb, var(--success) 55%, transparent); }
+  .why-card { margin: 16px 20px 0; border: 1px solid color-mix(in srgb, var(--danger) 28%, transparent); background: var(--danger-soft); border-radius: 10px; padding: 14px 16px; }
+  .why-card .k { font-size: 12px; font-weight: 700; color: var(--danger-ink); }
+  .why-card h3 { font-size: 16px; font-weight: 600; margin: 2px 0 4px; }
+  .why-card p { font-size: 14px; }
+  .why-card .fix { margin-top: 12px; padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--danger) 18%, transparent); }
+  .why-card .fix .k { color: var(--fg); }
+  .why-card ol { padding-left: 20px; margin-top: 4px; font-size: 14px; } .why-card li { padding: 1px 0; }
+  .why-card .acts { display: flex; align-items: center; gap: 14px; margin-top: 12px; flex-wrap: wrap; }
+  .due { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--warning-ink); }
+  .raw { margin-top: 12px; padding-top: 10px; border-top: 1px dashed color-mix(in srgb, var(--danger) 25%, transparent); font-size: 12.5px; color: var(--muted); }
+  .raw code { font: 12px var(--mono); background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; color: var(--fg); }
+  .trail { margin: 16px 20px 0; }
+  .th { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+  .trail ol { list-style: none; padding: 0; position: relative; }
+  .trail ol::before { content: ''; position: absolute; left: 9px; top: 14px; bottom: 14px; width: 2px; background: var(--conn); }
+  .trail li { display: grid; grid-template-columns: 20px 72px 1fr auto; gap: 10px; align-items: center; padding: 4px 0; font-size: 13px; }
+  .trail time { font: 12px var(--mono); color: var(--muted); }
+  .trail .mm { font: 12px var(--mono); color: var(--muted); }
+  .trail li.gap { grid-template-columns: 20px 1fr; color: var(--warning-ink); font-weight: 600; font-size: 12.5px; }
+  .trail li.gap i { width: 8px; height: 8px; border-radius: 50%; background: var(--warning-ink); justify-self: center; position: relative; z-index: 1; box-shadow: 0 0 0 3px var(--card); }
+  .trail li.me { font-weight: 600; } .trail li.me .mm { color: var(--danger-ink); }
+  .trail .none { font-size: 13px; color: var(--muted); }
+  .metal { margin: 14px 20px 0; padding-top: 12px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 4px 16px; font: 12.5px/1.6 var(--mono); color: var(--muted); }
+  .metal b { color: var(--fg); font-weight: 600; } .metal .bad { color: var(--danger-ink); }
+  .tabs { display: flex; gap: 20px; margin: 12px 20px 0; border-bottom: 1px solid var(--line); }
+  .tabs button { border: 0; background: none; padding: 8px 0; font-size: 13.5px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+  .tabs button[aria-selected=true] { color: var(--fg); font-weight: 600; box-shadow: inset 0 -2px 0 var(--primary); }
+  .lk { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 600; color: var(--muted); background: var(--chip); border-radius: 4px; padding: 1px 5px; }
+  .lk svg { width: 10px; height: 10px; }
+  .redact { margin: 12px 20px 0; display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: var(--muted); }
+  .redact .ico { margin-top: 3px; } .redact b { color: var(--fg); font-weight: 600; }
+  .code { margin: 10px 20px 0; border-radius: 8px; overflow: hidden; background: var(--code); }
+  .code .bar { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 0 14px; font-size: 12px; color: var(--code-muted); }
+  .code .bar button { border: 0; border-radius: 6px; background: var(--code-chip); color: #fff; font-size: 12px; font-weight: 600; padding: 4px 10px; display: inline-flex; align-items: center; gap: 6px; }
+  .code pre { margin: 0; padding: 8px 14px 14px; color: var(--code-fg); font: 12.5px/1.65 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 300px; overflow: auto; }
+  .k1 { color: var(--code-key); } .s1 { color: var(--code-string); } .n1 { color: var(--code-number); }
+  .hid { display: inline-flex; align-items: center; gap: 4px; background: var(--code-chip); color: var(--code-muted); border-radius: 4px; padding: 0 6px; }
+  .hid svg { width: 10px; height: 10px; }
+  .dfoot { margin: 14px 20px 18px; font-size: 12.5px; color: var(--muted); }
+
+  /* Phone, 390 px */
+  .phone { width: 390px; height: 844px; border-radius: 46px; box-shadow: 0 0 0 11px #1E1E2D, 0 30px 70px #07143759; }
+  .phone .main { margin-left: 0; height: 100%; overflow: hidden; }
+  .sbar { height: 46px; display: flex; align-items: flex-end; justify-content: space-between; padding: 0 30px 6px; font-size: 15px; font-weight: 600; background: var(--header); }
+  .sbar i { width: 26px; height: 12px; border: 1.5px solid currentColor; border-radius: 4px; display: block; position: relative; }
+  .sbar i::after { content: ''; position: absolute; inset: 1.5px 6px 1.5px 1.5px; background: currentColor; border-radius: 1.5px; }
+  .phone header { padding: 0 12px 0 6px; gap: 6px; }
+  .phone header .ttl { font-size: 15px; font-weight: 600; color: var(--fg); }
+  .phone .page { padding: 16px 16px 24px; }
+  .phone .title { margin-bottom: 0; }
+  .sub { font-size: 13px; color: var(--muted); margin: 2px 0 12px; } .sub .bad { color: var(--danger-ink); font-weight: 600; }
+  .phone .search { flex: none; }
+  .chips { display: flex; gap: 8px; overflow-x: auto; margin: 12px -16px 14px; padding: 0 16px; scrollbar-width: none; }
+  .chip { flex: none; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--input); background: var(--card); color: var(--fg); font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+  .chip[aria-pressed=true] { background: var(--fg); border-color: var(--fg); color: var(--card); }
+  .chip.badc { color: var(--danger-ink); border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
+  .chip.badc b { background: var(--danger-soft); border-radius: 999px; padding: 0 7px; font-size: 12px; }
+  .phone .r { padding-left: 14px; }
+  .r.open { background: var(--soft); }
+  .r .inl { grid-column: 1 / -1; margin-top: 10px; }
+  .inl .why-card { margin: 0; }
+  .inl .btn.lg { width: 100%; margin-top: 12px; }
+  .inl .row2 { display: flex; gap: 8px; margin-top: 8px; } .inl .row2 .btn { flex: 1; height: 40px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-check" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></g></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></g></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></g></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></g></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></g></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></g></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></g></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></g></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></g></symbol>
+</svg>
+
+<div class="gallery">
+  <div class="intro">
+    <h1>Log API · mockup</h1>
+    <p>Three static frames. Same rail, header, tokens and motion rules as the "Hari ini" prototype. The data is plausible example data. Every secret is already hidden, as the real redaction does.</p>
+  </div>
+
+  <!-- ================= FRAME 1 ================= -->
+  <div>
+    <p class="flabel"><b>Frame 1 · 1440 px · light.</b> A failed check-in is open. The answer comes first: cause, effect, steps and one button. The top card arrived live a moment ago: it slides in, glows once and shows "Menunggu" until the answer comes.</p>
+    <div class="frame">
+      <nav class="rail" aria-label="Menu utama">
+        <div class="brand"><i></i>Phoenix</div>
+        <div class="nav"><b></b><span class="n">Hari ini</span><span class="badge"><span class="roll"><span>4</span></span></span></div>
+        <div class="nav"><b></b><span class="n">Riwayat</span></div>
+        <div class="nav on" aria-current="page"><b></b><span class="n">Log API</span></div>
+        <div class="railfoot"><strong><i></i><span>Pengingat aktif</span></strong><span>Telegram dan Chrome, berhenti saat tugas selesai.</span></div>
+      </nav>
+      <div class="main">
+        <header>
+          <span>Log API</span><span class="sp"></span>
+          <span class="clock">Senin <span class="roll"><span>08.03</span></span></span>
+          <button class="icon" aria-label="Ganti tema" title="Ganti tema">◐</button>
+          <span class="av">AP</span>
+        </header>
+        <div class="page">
+          <div class="title">
+            <h1>Log API</h1><span class="date"><b>38</b> panggilan di tab ini, <span class="bad">3 gagal</span></span><span class="sp"></span>
+            <span class="pill live"><i></i>Merekam</span>
+            <button class="btn g">Bersihkan</button>
+          </div>
+          <div class="tools">
+            <label class="search"><svg class="ico"><use href="#i-search"/></svg><input placeholder="Cari aksi, kode atau pesan" aria-label="Cari di log" aria-keyshortcuts="/"><kbd>/</kbd></label>
+            <div class="segc" role="group" aria-label="Sumber"><button aria-pressed="true">Semua</button><button aria-pressed="false">Shelia</button><button aria-pressed="false">MagangHub</button><button aria-pressed="false">Logbook</button></div>
+            <button class="tog" aria-pressed="false"><svg class="ico"><use href="#i-x"/></svg>Hanya gagal <span class="n">3</span></button>
+          </div>
+          <p class="vh" role="status">Absen masuk gagal. Verifikasi wajah sudah kedaluwarsa.</p>
+
+          <div class="logs">
+            <div class="list">
+              <div class="grp new open">
+                <button class="gh" aria-expanded="true"><span class="gi wait"><span class="spin"></span></span><strong>Muat status hari ini</strong><small>1 panggilan</small><span class="grow"></span><time>08.03</time><svg class="chev"><use href="#i-chev"/></svg></button>
+                <button class="r"><span class="t">Cek status hari ini</span><span class="st wait"><span class="spin"></span>Menunggu</span><span class="m">Shelia · POST /api/attendance-integration/user/today</span><span class="ms">0,8 dtk</span></button>
+              </div>
+
+              <div class="grp bad open">
+                <button class="gh" aria-expanded="true"><span class="gi bad"><svg><use href="#i-x"/></svg></span><strong>Absen masuk</strong><small>Gagal · 1 panggilan</small><span class="grow"></span><time>08.02</time><svg class="chev"><use href="#i-chev"/></svg></button>
+                <button class="r sel" aria-current="true"><span class="t">Kirim absen masuk</span><span class="st bad"><svg><use href="#i-x"/></svg>422</span><span class="why">Verifikasi wajah sudah kedaluwarsa</span><span class="m">Shelia · POST /api/v2/attendance/check-in</span><span class="ms">1.284 ms</span></button>
+              </div>
+
+              <div class="grp"><button class="gh" aria-expanded="false"><span class="gi ok"><svg><use href="#i-check"/></svg></span><strong>Verifikasi wajah</strong><small>1 panggilan · 842 ms</small><span class="grow"></span><time>07.59</time><svg class="chev"><use href="#i-chev"/></svg></button></div>
+              <div class="grp"><button class="gh" aria-expanded="false"><span class="gi ok"><svg><use href="#i-check"/></svg></span><strong>Muat shift</strong><small>1 panggilan · 318 ms</small><span class="grow"></span><time>07.58</time><svg class="chev"><use href="#i-chev"/></svg></button></div>
+              <div class="grp"><button class="gh" aria-expanded="false"><span class="gi ok"><svg><use href="#i-check"/></svg></span><strong>Muat status hari ini</strong><small>1 panggilan · 402 ms</small><span class="grow"></span><time>07.58</time><svg class="chev"><use href="#i-chev"/></svg></button></div>
+              <div class="grp"><button class="gh" aria-expanded="false"><span class="gi ok"><svg><use href="#i-check"/></svg></span><strong>Masuk ke akun</strong><small>3 panggilan · 1,9 dtk</small><span class="grow"></span><time>07.57</time><svg class="chev"><use href="#i-chev"/></svg></button></div>
+
+              <div class="grp bad open">
+                <button class="gh" aria-expanded="true"><span class="gi bad"><svg><use href="#i-x"/></svg></span><strong>Cek log hari ini</strong><small>Gagal · 1 panggilan</small><span class="grow"></span><time>07.57</time><svg class="chev"><use href="#i-chev"/></svg></button>
+                <button class="r"><span class="t">Ambil log MagangHub</span><span class="st bad"><svg><use href="#i-x"/></svg>401</span><span class="why">Token MagangHub kedaluwarsa</span><span class="m">MagangHub · GET /maganghub-api/v1/daily-logs?page=1</span><span class="ms">211 ms</span></button>
+              </div>
+
+              <div class="grp bad open">
+                <button class="gh" aria-expanded="true"><span class="gi bad"><svg><use href="#i-x"/></svg></span><strong>Masuk Logbook</strong><small>Gagal · 1 panggilan</small><span class="grow"></span><time>07.56</time><svg class="chev"><use href="#i-chev"/></svg></button>
+                <button class="r"><span class="t">Masuk Logbook</span><span class="st bad"><svg><use href="#i-x"/></svg>Ditolak</span><span class="why">PIN Logbook tidak cocok</span><span class="m">Logbook · POST login</span><span class="ms">2.913 ms</span></button>
+              </div>
+
+              <div class="grp"><button class="gh" aria-expanded="false"><span class="gi ok"><svg><use href="#i-check"/></svg></span><strong>Riwayat Shelia sebulan</strong><small>1 panggilan · 655 ms</small><span class="grow"></span><time>07.55</time><svg class="chev"><use href="#i-chev"/></svg></button></div>
+              <p class="lfoot">Log menyimpan 200 panggilan terbaru dari tab ini.</p>
+            </div>
+
+            <section class="card det" aria-labelledby="d1h">
+              <div class="dh">
+                <div class="dtop"><span class="crumb">Absen masuk · Shelia</span><span class="grow"></span><button class="btn o"><svg class="ico"><use href="#i-copy"/></svg>Salin laporan</button></div>
+                <h2 id="d1h">Kirim absen masuk <span class="st bad"><svg><use href="#i-x"/></svg>Gagal 422</span></h2>
+              </div>
+              <div class="why-card">
+                <p class="k">Kenapa gagal</p>
+                <h3>Verifikasi wajah sudah kedaluwarsa</h3>
+                <p>Token dari foto wajah jam 07.59 sudah tidak berlaku saat absen dikirim jam 08.02. <b>Absen masuk kamu belum tercatat.</b></p>
+                <div class="fix">
+                  <p class="k">Yang perlu dilakukan</p>
+                  <ol><li>Buka Hari ini dan ambil foto wajah lagi.</li><li>Kirim absen langsung setelah wajah cocok.</li></ol>
+                  <div class="acts"><button class="btn">Ulangi absen masuk <svg class="ico"><use href="#i-arrow"/></svg></button><span class="due"><svg class="ico"><use href="#i-clock"/></svg>Dibuka sampai 08.15, masih 12 menit</span></div>
+                </div>
+                <p class="raw">Pesan asli Shelia: “Face token tidak valid atau sudah kedaluwarsa.” <code>ERR-HR-028</code></p>
+              </div>
+              <div class="trail">
+                <p class="th">Sebelum panggilan ini</p>
+                <ol>
+                  <li><span class="gi ok"><svg><use href="#i-check"/></svg></span><time>07.58.10</time><span>Ambil daftar shift</span><span class="mm">200 · 318 ms</span></li>
+                  <li><span class="gi ok"><svg><use href="#i-check"/></svg></span><time>07.59.48</time><span>Verifikasi wajah</span><span class="mm">200 · 842 ms</span></li>
+                  <li class="gap"><i></i><span>2 menit 53 detik kemudian</span></li>
+                  <li class="me"><span class="gi bad"><svg><use href="#i-x"/></svg></span><time>08.02.41</time><span>Kirim absen masuk</span><span class="mm">422 · 1.284 ms</span></li>
+                </ol>
+              </div>
+              <div class="metal"><span><b>POST</b> /api/v2/attendance/check-in</span><span>HTTP <b class="bad">422</b></span><span><b>1.284</b> ms</span><span><b>08.02.41</b> WIB</span></div>
+              <div class="tabs" role="tablist" aria-label="Data teknis">
+                <button role="tab" aria-selected="true">Respons</button>
+                <button role="tab" aria-selected="false">Permintaan <span class="lk" title="1 nilai disembunyikan"><svg><use href="#i-lock"/></svg>1</span></button>
+                <button role="tab" aria-selected="false">Header <span class="lk" title="1 nilai disembunyikan"><svg><use href="#i-lock"/></svg>1</span></button>
+              </div>
+              <p class="redact"><svg class="ico"><use href="#i-lock"/></svg><span><b>Respons ini tidak memuat nilai rahasia.</b> Tab dengan gembok memuat nilai yang Phoenix sembunyikan sebelum log disimpan.</span></p>
+              <div class="code">
+                <div class="bar"><span>JSON · 214 B</span><button><svg class="ico"><use href="#i-copy"/></svg>Salin JSON</button></div>
+<pre tabindex="0" aria-label="Respons JSON">{
+  <span class="k1">"status"</span>: <span class="s1">"error"</span>,
+  <span class="k1">"message"</span>: <span class="s1">"Face token tidak valid atau sudah kedaluwarsa."</span>,
+  <span class="k1">"error_code"</span>: <span class="s1">"ERR-HR-028"</span>,
+  <span class="k1">"meta"</span>: {
+    <span class="k1">"request_id"</span>: <span class="s1">"c1f7a9e2-3b40-4c6e-9d1a-7f0b2e8a4d55"</span>,
+    <span class="k1">"server_time"</span>: <span class="s1">"2026-12-14T08:02:41+07:00"</span>
+  }
+}</pre>
+              </div>
+              <p class="dfoot">Log hanya ada di tab ini dan hilang saat tab ditutup.</p>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= FRAME 2 ================= -->
+  <div>
+    <p class="flabel"><b>Frame 2 · 1440 px · dark.</b> "Hanya gagal" is on. Each failed call keeps its action card and its cause line. The Logbook refusal (HTTP 200 with an error) counts as a failure. The Permintaan tab shows the hidden PIN, and "Salin laporan" was just clicked.</p>
+    <div class="frame" data-theme="dark">
+      <nav class="rail" aria-label="Menu utama">
+        <div class="brand"><i></i>Phoenix</div>
+        <div class="nav"><b></b><span class="n">Hari ini</span><span class="badge"><span class="roll"><span>4</span></span></span></div>
+        <div class="nav"><b></b><span class="n">Riwayat</span></div>
+        <div class="nav on" aria-current="page"><b></b><span class="n">Log API</span></div>
+        <div class="railfoot"><strong><i></i><span>Pengingat aktif</span></strong><span>Telegram dan Chrome, berhenti saat tugas selesai.</span></div>
+      </nav>
+      <div class="main">
+        <header>
+          <span>Log API</span><span class="sp"></span>
+          <span class="clock">Senin <span class="roll"><span>08.04</span></span></span>
+          <button class="icon" aria-label="Ganti tema" title="Ganti tema">◐</button>
+          <span class="av">AP</span>
+        </header>
+        <div class="page">
+          <div class="title">
+            <h1>Log API</h1><span class="date"><b>38</b> panggilan di tab ini, <span class="bad">3 gagal</span></span><span class="sp"></span>
+            <span class="pill live"><i></i>Merekam</span>
+            <button class="btn g">Bersihkan</button>
+          </div>
+          <div class="tools">
+            <label class="search"><svg class="ico"><use href="#i-search"/></svg><input placeholder="Cari aksi, kode atau pesan" aria-label="Cari di log" aria-keyshortcuts="/"><kbd>/</kbd></label>
+            <div class="segc" role="group" aria-label="Sumber"><button aria-pressed="true">Semua</button><button aria-pressed="false">Shelia</button><button aria-pressed="false">MagangHub</button><button aria-pressed="false">Logbook</button></div>
+            <button class="tog" aria-pressed="true"><svg class="ico"><use href="#i-x"/></svg>Hanya gagal <span class="n">3</span></button>
+            <span class="grow"></span>
+            <span class="result" aria-live="polite"><b>3</b> dari 38 panggilan<a>Hapus filter</a></span>
+          </div>
+
+          <div class="logs">
+            <div class="list">
+              <div class="grp bad open">
+                <button class="gh" aria-expanded="true"><span class="gi bad"><svg><use href="#i-x"/></svg></span><strong>Absen masuk</strong><small>Gagal · 1 panggilan</small><span class="grow"></span><time>08.02</time><svg class="chev"><use href="#i-chev"/></svg></button>
+                <button class="r"><span class="t">Kirim absen masuk</span><span class="st bad"><svg><use href="#i-x"/></svg>422</span><span class="why">Verifikasi wajah sudah kedaluwarsa</span><span class="m">Shelia · POST /api/v2/attendance/check-in</span><span class="ms">1.284 ms</span></button>
+              </div>
+              <div class="grp bad open">
+                <button class="gh" aria-expanded="true"><span class="gi bad"><svg><use href="#i-x"/></svg></span><strong>Cek log hari ini</strong><small>Gagal · 1 panggilan</small><span class="grow"></span><time>07.57</time><svg class="chev"><use href="#i-chev"/></svg></button>
+                <button class="r"><span class="t">Ambil log MagangHub</span><span class="st bad"><svg><use href="#i-x"/></svg>401</span><span class="why">Token MagangHub kedaluwarsa</span><span class="m">MagangHub · GET /maganghub-api/v1/daily-logs?page=1</span><span class="ms">211 ms</span></button>
+              </div>
+              <div class="grp bad open">
+                <button class="gh" aria-expanded="true"><span class="gi bad"><svg><use href="#i-x"/></svg></span><strong>Masuk Logbook</strong><small>Gagal · 1 panggilan</small><span class="grow"></span><time>07.56</time><svg class="chev"><use href="#i-chev"/></svg></button>
+                <button class="r sel" aria-current="true"><span class="t">Masuk Logbook</span><span class="st bad"><svg><use href="#i-x"/></svg>Ditolak</span><span class="why">PIN Logbook tidak cocok</span><span class="m">Logbook · POST login</span><span class="ms">2.913 ms</span></button>
+              </div>
+              <div class="endnote"><span class="gi ok"><svg><use href="#i-check"/></svg></span>Tidak ada panggilan gagal lain di tab ini.</div>
+            </div>
+
+            <section class="card det" aria-labelledby="d2h">
+              <div class="dh">
+                <div class="dtop"><span class="crumb">Masuk Logbook · Logbook</span><span class="grow"></span><button class="btn o done"><svg class="ico"><use href="#i-check"/></svg>Tersalin</button></div>
+                <h2 id="d2h">Masuk Logbook <span class="st bad"><svg><use href="#i-x"/></svg>Ditolak</span></h2>
+              </div>
+              <div class="why-card">
+                <p class="k">Kenapa gagal</p>
+                <h3>PIN Logbook tidak cocok</h3>
+                <p>Logbook menjawab, tetapi menolak email dan PIN yang tersimpan di Phoenix. Biasanya PIN baru saja diganti di situs Logbook. <b>Logbook hari ini belum bisa dikirim.</b></p>
+                <div class="fix">
+                  <p class="k">Yang perlu dilakukan</p>
+                  <ol><li>Klik Hubungkan ulang Logbook.</li><li>Masukkan PIN Logbook yang baru.</li><li>Kirim log lagi dari Hari ini.</li></ol>
+                  <div class="acts"><button class="btn">Hubungkan ulang Logbook <svg class="ico"><use href="#i-arrow"/></svg></button></div>
+                </div>
+                <p class="raw">Pesan asli Logbook: “Email atau PIN salah” · HTTP 200 dengan <code>status: "error"</code></p>
+              </div>
+              <div class="trail">
+                <p class="th">Sebelum panggilan ini</p>
+                <p class="none">Ini panggilan Logbook pertama di tab ini.</p>
+              </div>
+              <div class="metal"><span><b>POST</b> logbook /macros/s/AKfy…x9Q/exec</span><span>HTTP <b>200</b> <span class="bad">ditolak</span></span><span><b>2.913</b> ms</span><span><b>07.56.20</b> WIB</span></div>
+              <div class="tabs" role="tablist" aria-label="Data teknis">
+                <button role="tab" aria-selected="false">Respons</button>
+                <button role="tab" aria-selected="true">Permintaan <span class="lk" title="1 nilai disembunyikan"><svg><use href="#i-lock"/></svg>1</span></button>
+                <button role="tab" aria-selected="false">Header</button>
+              </div>
+              <p class="redact"><svg class="ico"><use href="#i-lock"/></svg><span><b>1 nilai disembunyikan: pin.</b> Phoenix menghapus nilai asli sebelum log disimpan. Laporan yang disalin juga menyamarkan email dan ID skrip.</span></p>
+              <div class="code">
+                <div class="bar"><span>JSON · 71 B</span><button><svg class="ico"><use href="#i-copy"/></svg>Salin JSON</button></div>
+<pre tabindex="0" aria-label="Permintaan JSON">{
+  <span class="k1">"action"</span>: <span class="s1">"login"</span>,
+  <span class="k1">"email"</span>: <span class="s1">"magang@contoh.id"</span>,
+  <span class="k1">"pin"</span>: <span class="hid" title="Disembunyikan sebelum log disimpan"><svg><use href="#i-lock"/></svg>disembunyikan</span>
+}</pre>
+              </div>
+              <p class="dfoot">Log hanya ada di tab ini dan hilang saat tab ditutup.</p>
+            </section>
+          </div>
+        </div>
+      </div>
+      <div class="toasts" aria-live="polite"><div class="toast"><span>Laporan tersalin. PIN, token, email dan lokasi sudah disamarkan.</span></div></div>
+    </div>
+  </div>
+
+  <!-- ================= FRAME 3 ================= -->
+  <div>
+    <p class="flabel" style="max-width:760px"><b>Frame 3 · 390 px phone · light.</b> No side panel. A tap on a row opens the answer in place. "Data teknis" opens a full screen sheet with the tabs and JSON. Source filters become chips that scroll sideways; "Gagal" comes first.</p>
+    <div class="frame phone">
+      <div class="main">
+        <div class="sbar"><span>08.03</span><i></i></div>
+        <header>
+          <button class="icon" aria-label="Buka menu"><svg class="ico" style="width:18px;height:18px"><use href="#i-menu"/></svg></button>
+          <span class="ttl">Log API</span><span class="sp"></span>
+          <button class="icon" aria-label="Ganti tema">◐</button>
+          <span class="av">AP</span>
+        </header>
+        <div class="page">
+          <div class="title"><h1>Log API</h1><span class="sp"></span><span class="pill live"><i></i>Merekam</span></div>
+          <p class="sub">38 panggilan di tab ini, <span class="bad">3 gagal</span></p>
+          <label class="search"><svg class="ico"><use href="#i-search"/></svg><input placeholder="Cari aksi, kode atau pesan" aria-label="Cari di log"></label>
+          <div class="chips" role="group" aria-label="Filter">
+            <button class="chip badc" aria-pressed="false"><svg class="ico"><use href="#i-x"/></svg>Gagal <b>3</b></button>
+            <button class="chip" aria-pressed="true">Semua</button>
+            <button class="chip" aria-pressed="false">Shelia</button>
+            <button class="chip" aria-pressed="false">MagangHub</button>
+            <button class="chip" aria-pressed="false">Logbook</button>
+          </div>
+
+          <div class="grp bad open">
+            <button class="gh" aria-expanded="true"><span class="gi bad"><svg><use href="#i-x"/></svg></span><strong>Absen masuk</strong><small>1 panggilan</small><span class="grow"></span><time>08.02</time><svg class="chev"><use href="#i-chev"/></svg></button>
+            <div class="r open">
+              <span class="t">Kirim absen masuk</span><span class="st bad"><svg><use href="#i-x"/></svg>422</span>
+              <div class="inl">
+                <div class="why-card">
+                  <p class="k">Kenapa gagal</p>
+                  <h3>Verifikasi wajah sudah kedaluwarsa</h3>
+                  <p>Token dari foto wajah jam 07.59 sudah tidak berlaku saat absen dikirim jam 08.02. <b>Absen masuk kamu belum tercatat.</b></p>
+                  <div class="fix">
+                    <p class="k">Yang perlu dilakukan</p>
+                    <ol><li>Buka Hari ini dan ambil foto wajah lagi.</li><li>Kirim absen langsung setelah wajah cocok.</li></ol>
+                    <div class="acts"><span class="due"><svg class="ico"><use href="#i-clock"/></svg>Dibuka sampai 08.15, masih 12 menit</span></div>
+                  </div>
+                </div>
+                <button class="btn lg">Ulangi absen masuk <svg class="ico"><use href="#i-arrow"/></svg></button>
+                <div class="row2"><button class="btn o"><svg class="ico"><use href="#i-copy"/></svg>Salin laporan</button><button class="btn o">Data teknis <svg class="ico"><use href="#i-chev"/></svg></button></div>
+              </div>
+            </div>
+          </div>
+          <div class="grp"><button class="gh" aria-expanded="false"><span class="gi ok"><svg><use href="#i-check"/></svg></span><strong>Verifikasi wajah</strong><small>842 ms</small><span class="grow"></span><time>07.59</time><svg class="chev"><use href="#i-chev"/></svg></button></div>
+          <div class="grp"><button class="gh" aria-expanded="false"><span class="gi ok"><svg><use href="#i-check"/></svg></span><strong>Muat shift</strong><small>318 ms</small><span class="grow"></span><time>07.58</time><svg class="chev"><use href="#i-chev"/></svg></button></div>
+          <div class="grp"><button class="gh" aria-expanded="false"><span class="gi ok"><svg><use href="#i-check"/></svg></span><strong>Masuk ke akun</strong><small>3 panggilan</small><span class="grow"></span><time>07.57</time><svg class="chev"><use href="#i-chev"/></svg></button></div>
+          <div class="grp bad open">
+            <button class="gh" aria-expanded="true"><span class="gi bad"><svg><use href="#i-x"/></svg></span><strong>Cek log hari ini</strong><small>1 panggilan</small><span class="grow"></span><time>07.57</time><svg class="chev"><use href="#i-chev"/></svg></button>
+            <button class="r"><span class="t">Ambil log MagangHub</span><span class="st bad"><svg><use href="#i-x"/></svg>401</span><span class="why">Token MagangHub kedaluwarsa</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

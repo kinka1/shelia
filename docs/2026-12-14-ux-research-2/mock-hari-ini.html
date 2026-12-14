@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hari ini · papan state A+ (mock)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #FAFAFA; --fg: #071437; --card: #fff; --header: #fff; --line: #E6E6EE; --muted: #646D87; --input: #9194A8;
+    --chip: #F4F4F6; --soft: #F7F7F9; --conn: #E3E4EA; --cur: #0062D60D;
+    --primary: #0062D6; --primary-ink: #0060D1; --ring: #0062D6;
+    --success: #17C653; --success-ink: #0F7A35; --success-soft: #17C6531A;
+    --warning-ink: #9F5704; --warning-soft: #F6B10024; --ai: #5B21B6; --ai-soft: #7239EA14;
+    --rail: #1E1E2D; --rail-fg: #9899AC; --rail-acc: #2A2A3C;
+    --ease: cubic-bezier(.2,.8,.2,1); --spring: cubic-bezier(.34,1.56,.64,1);
+  }
+  [data-theme=dark] {
+    --bg: #0E0E15; --fg: #ECEDF5; --card: #16161F; --header: #13131B; --line: #272734; --muted: #9EA1B6; --input: #545870;
+    --chip: #20202B; --soft: #1C1C26; --conn: #2C2C3A; --cur: #3D8BFF14;
+    --primary: #1F6FEB; --primary-ink: #7DB2FF; --ring: #5B9BFF;
+    --success-ink: #4ADE80; --success-soft: #17C65324; --warning-ink: #F5C04F; --warning-soft: #F6B1001F;
+    --ai: #C4A6FF; --ai-soft: #7239EA2E; --rail: #0A0A10; --rail-acc: #1C1C28;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body { font: 14px/1.5 Inter, system-ui, sans-serif; color: var(--fg); background: var(--bg); font-feature-settings: 'tnum' 1, 'cv11' 1; overflow-x: hidden; }
+  button { font: inherit; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 8px; }
+
+  .rail { position: fixed; inset: 0 auto 0 0; width: 210px; background: var(--rail); color: var(--rail-fg); padding: 16px 12px; display: flex; flex-direction: column; }
+  .brand { display: flex; align-items: center; gap: 10px; color: #fff; font-weight: 700; font-size: 15px; padding: 4px 8px 16px; }
+  .brand i { width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg,#FF9A3D,#E8461E); display: block; }
+  .nav { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border-radius: 8px; font-size: 14px; margin-top: 2px; transition: background .2s; }
+  .nav:hover { background: var(--rail-acc); }
+  .nav .n { flex: 1; } .nav.on { background: var(--rail-acc); color: #fff; font-weight: 600; }
+  .nav b { width: 8px; height: 8px; border-radius: 50%; background: #9899AC80; } .nav.on b { background: #1A85FF; }
+  .badge { font-size: 12px; font-weight: 600; background: #F6B10033; color: #FFD27A; border-radius: 999px; padding: 0 8px; min-width: 22px; text-align: center; transition: opacity .3s, transform .3s var(--spring); }
+  .badge.gone { opacity: 0; transform: scale(.4); }
+  .railfoot { margin-top: auto; border-top: 1px solid #2D2D40; padding: 12px 10px 4px; font-size: 13px; }
+  .railfoot strong { color: #fff; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .railfoot strong i { width: 7px; height: 7px; border-radius: 50%; background: #17C653; }
+  .railfoot.quiet strong i { background: #9899AC; animation: none; }
+
+  .main { margin-left: 210px; min-height: 100%; }
+  header { position: sticky; top: 0; z-index: 5; height: 56px; display: flex; align-items: center; gap: 14px; padding: 0 24px; background: color-mix(in srgb, var(--header) 85%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  header .sp { flex: 1; }
+  .clock { font-weight: 600; color: var(--fg); display: inline-flex; align-items: center; gap: 6px; }
+  .icon { width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: var(--muted); display: grid; place-items: center; transition: background .2s, color .2s; }
+  .icon:hover { background: var(--chip); color: var(--fg); }
+  .av { width: 32px; height: 32px; border-radius: 50%; background: #0062D61A; color: var(--primary-ink); display: grid; place-items: center; font-weight: 600; font-size: 12px; }
+  .page { padding: 24px 24px 110px; max-width: 1240px; }
+  .title { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
+  .title h1 { font-size: 20px; font-weight: 600; letter-spacing: -.01em; } .title .date { font-size: 14px; color: var(--muted); } .title .sp { flex: 1; }
+  .prog { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .seg { display: flex; gap: 4px; } .seg i { width: 30px; height: 6px; border-radius: 3px; background: var(--conn); display: block; overflow: hidden; }
+  .seg i b { display: block; height: 100%; background: var(--success); transform: scaleX(0); transform-origin: left; transition: transform .6s var(--ease); }
+  .seg i.on b { transform: scaleX(1); }
+  .roll { display: inline-grid; overflow: hidden; vertical-align: bottom; } .roll > span { grid-area: 1 / 1; }
+  .roll .in { animation: rollIn .38s var(--ease); } .roll .out { animation: rollOut .38s var(--ease) forwards; }
+  @keyframes rollIn { from { transform: translateY(100%); opacity: 0; } }
+  @keyframes rollOut { to { transform: translateY(-100%); opacity: 0; } }
+
+  .grid { display: grid; grid-template-columns: 400px 1fr; gap: 20px; align-items: start; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  .hd { display: flex; align-items: center; gap: 10px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+  .hd h2 { font-size: 16px; font-weight: 600; } .hd small { color: var(--muted); font-size: 13px; } .hd .sp { flex: 1; }
+  .pill { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 10px; display: inline-flex; gap: 6px; align-items: center; }
+  .pill.live { background: var(--success-soft); color: var(--success-ink); } .pill.live i { width: 6px; height: 6px; border-radius: 50%; background: var(--success); animation: beat 1.6s infinite; }
+  @keyframes beat { 0% { box-shadow: 0 0 0 0 #17C65366; } 70% { box-shadow: 0 0 0 6px #17C65300; } 100% { box-shadow: 0 0 0 0 #17C65300; } }
+
+  /* Day list */
+  .day { padding: 8px 0; }
+  .row { display: grid; grid-template-columns: 64px 28px 1fr; align-items: center; column-gap: 10px; padding: 12px 20px 12px 16px; position: relative; transition: background .4s; }
+  .row .time { font-size: 13px; font-weight: 600; color: var(--muted); text-align: right; line-height: 1.3; }
+  .dot { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; position: relative; z-index: 1; background: var(--card); border: 2px solid #C5C7D3; transition: border-color .3s, background .3s; }
+  .dot.open { border-color: var(--primary); }
+  .row.cur .dot.open::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid var(--primary); opacity: 0; animation: halo 2s var(--ease) infinite; }
+  @keyframes halo { 0% { transform: scale(.7); opacity: .6; } 100% { transform: scale(1.25); opacity: 0; } }
+  .dot.done { background: var(--success); border-color: var(--success); }
+  .dot svg { width: 14px; height: 14px; fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .dot.anim { animation: pop .5s var(--spring); } .dot.anim svg path { stroke-dasharray: 20; stroke-dashoffset: 20; animation: draw .45s .15s var(--ease) forwards; }
+  .dot.anim::before { content: ''; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid var(--success); animation: ripple .7s var(--ease) forwards; }
+  @keyframes pop { 0% { transform: scale(.6); } 100% { transform: scale(1); } }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  @keyframes ripple { from { transform: scale(1); opacity: .8; } to { transform: scale(2.2); opacity: 0; } }
+  .row::before { content: ''; position: absolute; left: 105px; top: 0; bottom: 0; width: 2px; background: var(--conn); }
+  .day > .row:first-child::before, .day > .now:first-child + .row::before { top: 50%; } .day > .row:last-child::before { bottom: 50%; }
+  .row.cur { background: var(--cur); }
+  .row p { font-size: 12px; color: var(--muted); transition: color .3s; } .row strong { display: block; font-size: 15px; font-weight: 600; line-height: 1.35; }
+  .row.isdone p { color: var(--success-ink); }
+  .now { display: grid; grid-template-columns: 64px 28px 1fr; column-gap: 10px; padding: 0 20px 0 16px; align-items: center; height: 22px; position: relative; view-transition-name: now; }
+  .now::before { content: ''; position: absolute; left: 105px; top: 0; bottom: 0; width: 2px; background: var(--conn); }
+  .now span { font-size: 11px; font-weight: 700; color: var(--primary-ink); text-align: right; }
+  .now i { height: 2px; background: var(--primary); grid-column: 2 / 4; display: block; position: relative; z-index: 1; border-radius: 2px; }
+  .now i::before { content: ''; position: absolute; left: 7px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); }
+  .cardfoot { padding: 12px 20px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+
+  .month { padding: 14px 20px 16px; }
+  .month .top { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
+  .month h2 { font-size: 14px; font-weight: 600; } .month small { font-size: 13px; color: var(--muted); }
+  .cal { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .cal span { height: 30px; border-radius: 6px; display: grid; place-items: center; font-size: 12px; font-weight: 600; transition: background .5s, color .5s, box-shadow .5s; }
+  .cal .ok { background: var(--success-soft); color: var(--success-ink); }
+  .cal .half { background: var(--warning-soft); color: var(--warning-ink); }
+  .cal .today { box-shadow: inset 0 0 0 2px var(--primary); color: var(--primary-ink); }
+  .cal .later { background: var(--chip); color: var(--muted); font-weight: 500; }
+  .cal .glow { animation: glow 1.6s var(--ease); }
+  @keyframes glow { 0% { box-shadow: 0 0 0 0 #17C65399; transform: scale(1); } 30% { transform: scale(1.12); } 100% { box-shadow: 0 0 0 10px #17C65300; transform: scale(1); } }
+
+  .btn { border: 0; border-radius: 8px; height: 36px; padding: 0 16px; font-weight: 600; font-size: 14px; background: var(--primary); color: #fff; display: inline-flex; align-items: center; justify-content: center; gap: 10px; white-space: nowrap; transition: transform .12s, filter .2s, opacity .2s, box-shadow .2s; position: relative; overflow: hidden; }
+  .btn:hover { filter: brightness(1.08); box-shadow: 0 2px 6px #0714371F; } .btn:active { transform: scale(.97); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; filter: none; }
+  .btn.lg { height: 44px; padding: 0 20px; font-size: 15px; }
+  .btn.o { background: var(--card); color: var(--fg); border: 1px solid var(--input); height: 32px; padding: 0 12px; font-size: 13px; }
+  .btn.o:hover { box-shadow: none; background: var(--chip); }
+  .btn.g { background: transparent; color: var(--fg); } .btn.g:hover { background: var(--chip); box-shadow: none; }
+  .btn .sheen { position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, #ffffff55 50%, transparent 70%); transform: translateX(-120%); }
+  .btn.ready .sheen { animation: sheen 1.1s .2s var(--ease); }
+  @keyframes sheen { to { transform: translateX(120%); } }
+  kbd { font: 600 11px Inter; background: #FFFFFF2E; border-radius: 4px; padding: 1px 6px; }
+  .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .7s linear infinite; display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .panel { view-transition-name: panel; }
+  ::view-transition-old(panel) { animation: pOut .22s var(--ease) both; }
+  ::view-transition-new(panel) { animation: pIn .42s var(--ease) both; }
+  @keyframes pOut { to { opacity: 0; transform: translateY(-6px); filter: blur(3px); } }
+  @keyframes pIn { from { opacity: 0; transform: translateY(10px); filter: blur(4px); } }
+  ::view-transition-group(now) { animation-duration: .6s; animation-timing-function: var(--ease); }
+  html.theming::view-transition-old(root), html.theming::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+  .body { padding: 18px 20px 20px; }
+  .meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+  .meta span { background: var(--chip); border-radius: 6px; padding: 3px 8px; } .meta a { color: var(--primary-ink); font-weight: 600; margin-left: 4px; cursor: pointer; }
+  .stage { margin: 14px 0 0; display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; color: var(--ai); background: var(--ai-soft); border-radius: 8px; padding: 9px 12px; transition: background .4s, color .4s; }
+  .stage.ok { color: var(--success-ink); background: var(--success-soft); }
+  .src { margin: 12px 0 4px; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 13px; }
+  .src .t { display: flex; justify-content: space-between; font-weight: 600; margin-bottom: 4px; } .src .t a { color: var(--primary-ink); }
+  .src ul { padding: 0; } .src li { list-style: none; color: var(--muted); padding: 2px 0; animation: slideIn .4s var(--ease) both; } .src li b { font-weight: 600; color: var(--fg); margin-right: 8px; }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(-8px); } }
+  .field { margin-top: 14px; }
+  .fl { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 13px; font-weight: 600; }
+  .ai { font-size: 11px; font-weight: 600; color: var(--ai); background: var(--ai-soft); border-radius: 4px; padding: 1px 6px; opacity: 0; transform: scale(.8); transition: opacity .3s, transform .3s var(--spring); }
+  .ai.on { opacity: 1; transform: none; } .ai.edited { color: var(--primary-ink); background: var(--cur); }
+  .fl .sp { flex: 1; } .fl .n { font-size: 12px; color: var(--muted); font-weight: 600; transition: color .3s; } .fl .n.ok { color: var(--success-ink); animation: pop .35s var(--spring); }
+  .fl a { font-size: 12px; color: var(--primary-ink); font-weight: 600; cursor: pointer; }
+  .ta { border: 1px solid var(--input); border-radius: 8px; padding: 10px 12px; font-size: 14px; line-height: 1.6; min-height: 70px; outline: none; transition: border-color .2s, box-shadow .2s; white-space: pre-wrap; }
+  .ta:focus { border-color: var(--primary); box-shadow: 0 0 0 3px #0062D633; }
+  .ta.typing::after { content: ''; display: inline-block; width: 2px; height: 1.1em; background: var(--primary); vertical-align: -2px; margin-left: 1px; animation: caret .8s steps(1) infinite; }
+  @keyframes caret { 50% { opacity: 0; } }
+  .shim { height: 10px; border-radius: 5px; margin: 6px 0; background: linear-gradient(90deg, var(--chip) 0%, var(--line) 50%, var(--chip) 100%); background-size: 200% 100%; animation: shim 1.2s linear infinite; }
+  @keyframes shim { to { background-position: -200% 0; } }
+  .dests { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .dest { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; transition: border-color .4s, background .4s; }
+  .dest.sent { border-color: color-mix(in srgb, var(--success) 45%, transparent); background: var(--success-soft); }
+  .dest .t { display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 14px; }
+  .dest .s { font-size: 12px; font-weight: 600; color: var(--muted); background: var(--chip); border-radius: 999px; padding: 1px 8px; display: inline-flex; gap: 6px; align-items: center; }
+  .dest.sent .s { color: var(--success-ink); background: transparent; }
+  .dest p { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .foot { display: flex; align-items: center; gap: 12px; margin-top: 16px; min-height: 48px; }
+  .foot .sp { flex: 1; } .foot .hint { font-size: 12px; color: var(--muted); text-align: right; }
+  .undo { display: flex; align-items: center; gap: 14px; width: 100%; background: #1E1E2D; color: #fff; border-radius: 10px; padding: 8px 10px 8px 12px; animation: pIn .35s var(--ease); }
+  .undo svg { width: 34px; height: 34px; transform: rotate(-90deg); } .undo circle { fill: none; stroke-width: 3; }
+  .undo .bg { stroke: #ffffff26; } .undo .fg { stroke: #5B9BFF; stroke-linecap: round; stroke-dasharray: 88; animation: count 10s linear forwards; }
+  @keyframes count { to { stroke-dashoffset: 88; } }
+  .undo .txt { flex: 1; font-size: 14px; } .undo .txt b { font-weight: 600; }
+  .undo .btn.g { color: #fff; } .undo .btn.g:hover { background: #ffffff1A; }
+
+  .cam { height: 300px; border-radius: 10px; background: linear-gradient(180deg, #343A50, #23273A); position: relative; display: grid; place-items: center; overflow: hidden; }
+  .cam .noise { position: absolute; inset: -50%; background: radial-gradient(circle at 30% 30%, #ffffff10, transparent 40%), radial-gradient(circle at 70% 60%, #8EC2FF14, transparent 45%); animation: drift 8s ease-in-out infinite alternate; }
+  @keyframes drift { to { transform: translate(6%, -4%) rotate(8deg); } }
+  .cam svg.oval { width: 170px; height: 221px; position: relative; } .cam ellipse { fill: none; stroke: #FFFFFFAA; stroke-width: 3; stroke-dasharray: 10 8; animation: march 1.4s linear infinite; transition: stroke .3s; }
+  @keyframes march { to { stroke-dashoffset: -36; } }
+  .cam.match ellipse { stroke: #17C653; stroke-dasharray: none; animation: none; }
+  .cam .scanline { position: absolute; left: 0; right: 0; top: 0; height: 60px; background: linear-gradient(180deg, transparent, #5B9BFF55, transparent); opacity: 0; }
+  .cam.scan .scanline { opacity: 1; animation: scan 1.3s var(--ease) 1; }
+  @keyframes scan { from { transform: translateY(-60px); } to { transform: translateY(300px); } }
+  .cam .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+  .cam.flashing .flash { animation: flash .45s ease-out; }
+  @keyframes flash { 0% { opacity: .9; } 100% { opacity: 0; } }
+  .cam .guide { position: absolute; bottom: 14px; left: 0; right: 0; text-align: center; color: #FFFFFFCC; font-size: 13px; font-weight: 500; transition: color .3s; }
+  .cam.match .guide { color: #6EE7A0; }
+  .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0 4px; }
+  .facts div { background: var(--soft); border-radius: 8px; padding: 10px 12px; } .facts p { font-size: 12px; color: var(--muted); } .facts strong { font-size: 14px; font-weight: 600; }
+
+  .waitp { padding: 36px 40px; display: grid; grid-template-columns: 120px 1fr; gap: 28px; align-items: center; }
+  .waitp h2 { font-size: 22px; font-weight: 600; } .waitp p { color: var(--muted); margin: 6px 0 16px; font-size: 15px; }
+  .clockring { width: 120px; height: 120px; position: relative; } .clockring svg { width: 120px; height: 120px; transform: rotate(-90deg); }
+  .clockring circle { fill: none; stroke-width: 8; } .clockring .bg { stroke: var(--conn); } .clockring .fg { stroke: var(--primary); stroke-linecap: round; stroke-dasharray: 327; stroke-dashoffset: 327; animation: fillTo 1.2s .2s var(--ease) forwards; }
+  @keyframes fillTo { to { stroke-dashoffset: 30; } }
+  .clockring .lbl { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; font-weight: 700; font-size: 20px; line-height: 1.1; } .clockring .lbl small { display: block; font-size: 11px; color: var(--muted); font-weight: 600; }
+
+  .doneCard { padding: 40px 40px 36px; position: relative; overflow: hidden; }
+  .doneCard::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, #17C65314 50%, transparent 65%); transform: translateX(-100%); animation: sheen 1.6s 1.3s var(--ease) forwards; pointer-events: none; }
+  .peak { width: 120px; height: 120px; position: relative; margin-bottom: 18px; }
+  .peak svg { width: 120px; height: 120px; }
+  .peak .arc { fill: none; stroke: var(--success); stroke-width: 9; stroke-linecap: round; stroke-dasharray: 76 400; stroke-dashoffset: 76; animation: arc .45s var(--ease) forwards; }
+  @keyframes arc { to { stroke-dashoffset: 0; } }
+  .peak .chk { fill: none; stroke: var(--success); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 60; stroke-dashoffset: 60; animation: draw .5s .95s var(--ease) forwards; }
+  .peak::after { content: ''; position: absolute; inset: 10px; border-radius: 50%; animation: halo2 1.4s 1.1s var(--ease); }
+  @keyframes halo2 { 0% { box-shadow: 0 0 0 0 #17C65366; } 100% { box-shadow: 0 0 0 26px #17C65300; } }
+  .doneCard h2 { font-size: 24px; font-weight: 600; letter-spacing: -.01em; animation: rise .5s 1s var(--ease) both; }
+  .doneCard .lead { color: var(--muted); font-size: 15px; margin: 4px 0 22px; animation: rise .5s 1.1s var(--ease) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+  .proof { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .proof div { display: flex; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--line); font-size: 14px; animation: rise .45s var(--ease) both; animation-delay: calc(1.25s + var(--i) * 90ms); } .proof div:last-child { border-bottom: 0; }
+  .proof span { color: var(--muted); } .proof b { font-weight: 600; }
+  .next { margin-top: 18px; font-size: 14px; color: var(--muted); animation: rise .5s 1.8s var(--ease) both; } .next b { color: var(--fg); }
+
+  .toasts { position: fixed; right: 24px; bottom: 84px; display: grid; gap: 8px; z-index: 20; }
+  .toast { background: #1E1E2D; color: #fff; border-radius: 10px; padding: 12px 16px; font-size: 14px; display: flex; gap: 14px; align-items: center; box-shadow: 0 12px 30px #00000038; animation: toastIn .45s var(--spring); position: relative; overflow: hidden; }
+  .toast a { color: #8EC2FF; font-weight: 600; cursor: pointer; }
+  .toast::after { content: ''; position: absolute; left: 0; bottom: 0; height: 2px; background: #5B9BFF; animation: life 4.5s linear forwards; }
+  .toast.bye { animation: toastOut .3s var(--ease) forwards; }
+  @keyframes toastIn { from { opacity: 0; transform: translateY(16px) scale(.96); } }
+  @keyframes toastOut { to { opacity: 0; transform: translateX(24px); } }
+  @keyframes life { from { width: 100%; } to { width: 0; } }
+
+  .demo { white-space: nowrap; position: fixed; left: calc(50% + 105px); transform: translateX(-50%); bottom: 18px; z-index: 30; display: flex; align-items: center; gap: 6px; background: #12121Acc; backdrop-filter: blur(12px); border: 1px solid #ffffff1f; border-radius: 999px; padding: 6px 6px 6px 14px; color: #C9CBD8; font-size: 12px; box-shadow: 0 10px 30px #0000004d; }
+  .demo b { color: #fff; font-weight: 600; margin-right: 6px; }
+  .demo button { border: 0; background: #ffffff14; color: #fff; border-radius: 999px; height: 28px; padding: 0 12px; font-size: 12px; font-weight: 600; }
+  .demo button:hover { background: #ffffff26; } .demo button.main { background: #1F6FEB; }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+<style id="board-ext">
+  /* ===== State board extension. Everything above is the prototype's style block, verbatim. ===== */
+  :root { --danger: #F8285A; --danger-ink: #B42318; --danger-soft: #F8285A14; --warning: #F6B100; --info-soft: #0062D60F; }
+  [data-theme=dark] { --danger-ink: #FF8A9B; --danger-soft: #F8285A24; --info-soft: #3D8BFF1A; }
+
+  /* board chrome: frames stacked, each frame is its own fixed-position container (transform) */
+  html, body.board { height: auto; }
+  body.board { overflow-x: auto; background: #E4E5EC; padding: 40px 32px 96px; }
+  .board-hd, .cap { width: 1440px; margin: 0 auto; color: #071437; }
+  .board-hd h1 { font-size: 24px; font-weight: 700; letter-spacing: -.01em; }
+  .board-hd p { color: #4B5470; max-width: 980px; margin-top: 6px; font-size: 14px; }
+  .board-hd ol { margin: 14px 0 0; padding-left: 18px; color: #4B5470; font-size: 13px; columns: 3; }
+  .cap { display: flex; gap: 14px; align-items: baseline; margin-top: 56px; margin-bottom: 12px; }
+  .cap b { font: 700 12px Inter, system-ui; background: #1E1E2D; color: #fff; border-radius: 6px; padding: 2px 9px; }
+  .cap h2 { font-size: 16px; font-weight: 600; white-space: nowrap; }
+  .cap p { color: #4B5470; font-size: 13px; flex: 1; }
+  .frame { width: 1440px; min-height: 860px; margin: 0 auto; position: relative; transform: translateZ(0); background: var(--bg); color: var(--fg);
+    border-radius: 14px; overflow: hidden; box-shadow: 0 1px 0 #0000000F, 0 18px 50px #07143726; }
+  .frame header { position: relative; }
+  .frame .main { min-height: 860px; }
+  .frame .page { padding-bottom: 40px; }
+
+  /* icons from the sprite */
+  .i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .i.xs { width: 13px; height: 13px; vertical-align: -2px; margin-right: 3px; stroke-width: 2.4; }
+
+  /* timeline: warn, fail, skip */
+  .row .time.warn { color: var(--warning-ink); }
+  .dot.warn { border-color: var(--warning); background: var(--warning-soft); }
+  .dot.warn svg { stroke: var(--warning-ink); }
+  .row.cur .dot.warn::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid var(--warning); opacity: 0; animation: halo 2s var(--ease) infinite; }
+  .dot.fail { border-color: var(--danger); background: var(--danger); }
+  .dot.skip { border-style: dashed; border-color: var(--input); }
+  .dot.skip svg { stroke: var(--muted); }
+  .row.iswarn p { color: var(--warning-ink); } .row.isfail p { color: var(--danger-ink); }
+  .row.isskip strong { color: var(--muted); font-weight: 500; }
+  .row.cur.isfail { background: var(--danger-soft); }
+  .seg i.fail { background: var(--danger-soft); box-shadow: inset 0 0 0 1px var(--danger); }
+  .pill.warn { background: var(--warning-soft); color: var(--warning-ink); }
+  .pill.rest { background: var(--chip); color: var(--muted); font-size: 13px; padding: 3px 12px; }
+
+  /* notices: label + icon + tint */
+  .note { display: flex; gap: 10px; align-items: flex-start; border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 1.5; animation: pIn .3s var(--ease); }
+  .note .i { margin-top: 2px; }
+  .note .tx { flex: 1; } .note b { font-weight: 600; }
+  .note a { font-weight: 600; white-space: nowrap; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+  .note.warn { background: var(--warning-soft); color: var(--warning-ink); }
+  .note.fail { background: var(--danger-soft); color: var(--danger-ink); }
+  .note.info { background: var(--info-soft); color: var(--primary-ink); }
+  .note + .note, .note + .cam, .note + .segc { margin-top: 12px; }
+  .body > .note:first-child + .segc { margin-top: 12px; }
+
+  /* page banners under the header: offline, back online, new day */
+  .banner { display: flex; align-items: center; gap: 12px; padding: 10px 24px; font-size: 13px; animation: pIn .3s var(--ease); }
+  .banner .tx { flex: 1; } .banner b { font-weight: 600; }
+  .banner.off { background: #1E1E2D; color: #fff; } .banner.off small { color: #C9CBD8; font-size: 12px; }
+  .banner.off .btn.o { background: transparent; color: #fff; border-color: #ffffff59; } .banner.off .btn.o:hover { background: #ffffff1A; }
+  .banner.day { background: var(--info-soft); color: var(--primary-ink); border-bottom: 1px solid var(--line); }
+  .banner.day .btn.g { color: var(--primary-ink); height: 28px; padding: 0 10px; font-size: 13px; }
+
+  /* first visit: setup list */
+  .st { display: grid; grid-template-columns: 28px 1fr auto; column-gap: 14px; padding: 16px 20px; border-top: 1px solid var(--line); align-items: start; }
+  .st:first-child { border-top: 0; }
+  .st .num { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #C5C7D3; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: var(--muted); background: var(--card); }
+  .st.cur { background: var(--cur); } .st.cur .num { border-color: var(--primary); color: var(--primary-ink); }
+  .st strong { font-size: 15px; font-weight: 600; display: block; line-height: 1.35; } .st p { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .st .tag { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 10px; background: var(--chip); color: var(--muted); white-space: nowrap; }
+  .st .tag.need { background: var(--warning-soft); color: var(--warning-ink); }
+  .st .acts { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 12px; color: var(--muted); }
+  .login { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; margin-top: 12px; align-items: end; }
+  .inp label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+  .box { height: 36px; border: 1px solid var(--input); border-radius: 8px; padding: 0 12px; display: flex; align-items: center; font-size: 14px; background: var(--card); color: var(--fg); }
+  .box.focus { border-color: var(--primary); box-shadow: 0 0 0 3px #0062D633; }
+  .caret { display: inline-block; width: 2px; height: 18px; background: var(--primary); animation: caret .8s steps(1) infinite; }
+  .empty-cal .cal span { background: var(--chip); color: var(--muted); font-weight: 500; }
+  .empty-cal p.ex { font-size: 13px; color: var(--muted); margin-top: 10px; }
+
+  /* check-in: shift choice, camera states, tiles, reason */
+  .segc { display: flex; gap: 8px; align-items: center; font-size: 13px; margin-bottom: 12px; }
+  .segc .lbl { font-weight: 600; margin-right: 4px; }
+  .segc button { border: 1px solid var(--input); background: var(--card); color: var(--fg); border-radius: 8px; height: 32px; padding: 0 12px; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
+  .segc button[aria-pressed=true] { border-color: var(--primary); background: var(--cur); color: var(--primary-ink); font-weight: 600; box-shadow: inset 0 0 0 1px var(--primary); }
+  .segc small { color: var(--muted); margin-left: auto; font-size: 12px; }
+  .cam.sm { height: 228px; } .cam.sm svg.oval { width: 136px; height: 177px; }
+  .cam .sil { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .cam.fail ellipse { stroke: #F5C04F; stroke-dasharray: none; animation: none; }
+  .cam.fail .guide { color: #F8D27A; }
+  .facts div.warn { background: var(--warning-soft); } .facts div.warn p, .facts div.warn strong { color: var(--warning-ink); }
+  .facts div.fail { background: var(--danger-soft); } .facts div.fail p, .facts div.fail strong { color: var(--danger-ink); }
+  .ph { color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+  .chips span { font-size: 12px; color: var(--muted); margin-right: 2px; }
+  .chips button { border: 1px solid var(--input); background: var(--card); color: var(--fg); border-radius: 999px; height: 30px; padding: 0 12px; font-size: 13px; }
+  .chips button:hover { background: var(--chip); }
+  details.tech { margin-top: 10px; font-size: 12px; color: var(--muted); }
+  details.tech summary { cursor: pointer; font-weight: 600; width: max-content; }
+  details.tech code { font: 12px/1.5 ui-monospace, Menlo, monospace; background: var(--chip); padding: 8px 10px; border-radius: 6px; display: block; margin-top: 6px; white-space: pre-wrap; color: var(--fg); }
+
+  /* log: stage variants, short field, tags, destinations, blockers */
+  .stage .tx { flex: 1; font-weight: 500; } .stage b { font-weight: 600; }
+  .stage a { font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; white-space: nowrap; }
+  .stage.warn { color: var(--warning-ink); background: var(--warning-soft); }
+  .stage.idle { color: var(--muted); background: var(--chip); }
+  .ta.short { border-color: var(--warning-ink); box-shadow: 0 0 0 3px var(--warning-soft); }
+  .fl .n.short { color: var(--warning-ink); }
+  .ta.ro { background: var(--soft); border-color: var(--line); color: var(--fg); min-height: 0; padding: 8px 12px; font-size: 13px; }
+  .tagok { font-size: 11px; font-weight: 600; color: var(--success-ink); background: var(--success-soft); border-radius: 4px; padding: 1px 6px; }
+  .dest.fail { border-color: color-mix(in srgb, var(--danger) 45%, transparent); background: var(--danger-soft); }
+  .dest.fail .s { color: var(--danger-ink); background: transparent; } .dest p.err { color: var(--danger-ink); }
+  .dest.warn { border-color: color-mix(in srgb, var(--warning) 70%, transparent); background: var(--warning-soft); }
+  .dest.warn .s { color: var(--warning-ink); background: transparent; } .dest.warn p { color: var(--warning-ink); }
+  .dest .act { margin-top: 10px; }
+  .block { font-size: 12px; color: var(--muted); text-align: right; line-height: 1.5; }
+  .block a { color: var(--warning-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+  .btn.lg.wait { background: var(--card); color: var(--fg); border: 1px solid var(--input); box-shadow: none; }
+  .saved { font-size: 12px; color: var(--success-ink); font-weight: 600; display: inline-flex; gap: 4px; align-items: center; }
+
+  /* rest day */
+  .rest { padding: 40px 40px 36px; }
+  .rest .art { width: 96px; height: 96px; margin-bottom: 18px; }
+  .rest h2 { font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
+  .rest .lead { color: var(--muted); font-size: 15px; margin: 6px 0 22px; max-width: 600px; }
+  .rest .proof div, .rest .next { animation: none; }
+  .rest .proof { max-width: 640px; } .rest .later { margin-top: 18px; display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
+
+  /* calendar: glyphs so the state is not colour only */
+  .cal span { position: relative; }
+  .cal .pad { background: transparent; }
+  .cal .ok::after, .cal .half::after { position: absolute; top: 1px; right: 4px; font-size: 9px; font-weight: 700; }
+  .cal .ok::after { content: '✓'; } .cal .half::after { content: '!'; }
+  .cal .off { background: transparent; color: var(--muted); font-weight: 500; box-shadow: inset 0 0 0 1px var(--line); }
+  .cal .off.today { box-shadow: inset 0 0 0 2px var(--input); color: var(--fg); }
+  .legend { display: flex; gap: 14px; margin-top: 12px; font-size: 12px; color: var(--muted); }
+  .legend i { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; font-style: normal; font-size: 9px; font-weight: 700; margin-right: 5px; vertical-align: -4px; }
+  .legend .ok { background: var(--success-soft); color: var(--success-ink); } .legend .half { background: var(--warning-soft); color: var(--warning-ink); }
+  .legend .off { box-shadow: inset 0 0 0 1px var(--line); }
+
+  /* phone 390 */
+  .phone { width: 390px; height: 844px; margin: 0 auto; border-radius: 46px; border: 10px solid #111118; background: var(--bg); color: var(--fg); position: relative; transform: translateZ(0);
+    overflow: hidden; box-shadow: 0 18px 50px #07143740; display: flex; flex-direction: column; }
+  .phone .ptop { height: 54px; flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 16px 0; border-bottom: 1px solid var(--line); background: var(--header); font-size: 13px; color: var(--muted); }
+  .phone .ptop .icon { width: 40px; height: 40px; margin-left: -8px; }
+  .phone .pbody { flex: 1; overflow: hidden; padding: 16px 16px 140px; }
+  .phone .ttl { display: flex; align-items: baseline; gap: 10px; } .phone .ttl h1 { font-size: 20px; font-weight: 600; } .phone .ttl span { color: var(--muted); font-size: 13px; }
+  .mini { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 12px 0 14px; }
+  .mini div { font-size: 11px; font-weight: 600; color: var(--muted); }
+  .mini i { display: block; height: 4px; border-radius: 2px; background: var(--conn); margin-bottom: 6px; }
+  .mini .cur i { background: var(--primary); } .mini .cur { color: var(--primary-ink); }
+  .phone .hd { padding: 12px 16px; } .phone .body { padding: 14px 16px 16px; }
+  .phone .cam { height: 236px; } .phone .cam svg.oval { width: 120px; height: 156px; }
+  .phone .hd h2, .phone .hd small { white-space: nowrap; } .phone .ttl small { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .phone .facts { grid-template-columns: 1fr; gap: 6px; }
+  .phone .facts div { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 12px; }
+  .phone .later { margin-top: 14px; }
+  .phone .later h3 { font-size: 13px; font-weight: 600; color: var(--muted); padding: 12px 16px 4px; }
+  .phone .lrow { display: grid; grid-template-columns: 20px 1fr auto; gap: 10px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--line); font-size: 14px; }
+  .phone .lrow:first-of-type { border-top: 0; }
+  .phone .lrow p { font-size: 12px; color: var(--muted); } .phone .lrow small { font-size: 12px; font-weight: 600; color: var(--muted); }
+  .phone .pbar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 8px; padding: 12px 16px 26px; background: color-mix(in srgb, var(--card) 92%, transparent);
+    backdrop-filter: blur(10px); border-top: 1px solid var(--line); }
+  .phone .pbar .btn { height: 48px; font-size: 16px; } .phone .pbar .btn.lg { flex: 1; }
+</style>
+</head>
+<body class="board">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3.5l9 16H3z"/><path d="M12 10v4M12 17v.5"/></symbol>
+  <symbol id="i-fail" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.5"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M8.5 16.5a5 5 0 0 1 6.2-.6"/><path d="M5 12.6a10 10 0 0 1 4.2-2.4M19 12.6a10 10 0 0 0-3-2"/><path d="M12 20h.01"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></symbol>
+  <symbol id="i-laptop" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M2 19h20"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+</svg>
+
+<div class="board-hd">
+  <h1>Hari ini: papan state A+</h1>
+  <p>Setiap frame memakai token, layout dan gerak dari prototipe A+ yang sudah disetujui. Yang baru: nada warn dan fail (label, ikon, tint), notifikasi di tempat masalahnya, kartu tujuan per situs, banner halaman, dan keadaan istirahat. Satu tombol biru per layar. Teks Indonesia asli, tanpa gambar eksternal.</p>
+  <ol>
+    <li>Pertama kali dibuka</li><li>Masuk terlambat, dua shift, lupa pulang kemarin</li><li>Wajah gagal 3 kali, di luar area</li>
+    <li>Tanpa commit, isian kurang, token habis</li><li>Logbook terkirim, MagangHub gagal</li><li>Tanpa koneksi</li>
+    <li>Tab terbuka semalaman (tema gelap)</li><li>Libur nasional</li><li>Ponsel 390 px: masuk</li>
+  </ol>
+</div>
+
+<!-- ============ 1. FIRST VISIT ============ -->
+<div class="cap" id="s1"><b>1</b><h2>Pertama kali dibuka</h2><p>Persiapan jadi daftar di panel kanan. Hanya baris yang terbuka punya tombol biru. Logbook dan draf otomatis opsional, tidak dihitung. Kartu bulan menjelaskan isinya nanti.</p></div>
+<div class="frame" data-day="Senin" data-time="07.41" data-quiet data-rt="Pengingat belum aktif" data-rs="Aktif setelah Shelia terhubung.">
+ <div class="main"><div class="page">
+  <div class="title"><h1>Hari ini</h1><span class="date">Senin, 14 Desember 2026</span><span class="sp"></span>
+   <span class="prog">Persiapan 0 dari 2 <span class="seg"><i><b></b></i><i><b></b></i></span></span></div>
+  <div class="grid">
+   <div style="display:grid;gap:20px">
+    <section class="card"><div class="day">
+      <div class="now"><span>07.41</span><i></i></div>
+      <div class="row"><span class="time">sebelum 08.15</span><span class="dot"></span><div><strong>Masuk</strong><p>Perlu login Shelia</p></div></div>
+      <div class="row"><span class="time">sebelum 17.00</span><span class="dot"></span><div><strong>Log harian</strong><p>Perlu ekstensi Chrome dan MagangHub</p></div></div>
+      <div class="row"><span class="time">17.00</span><span class="dot"></span><div><strong>Pulang</strong><p>Perlu login Shelia</p></div></div>
+     </div><div class="cardfoot">Logbook muncul di sini kalau Anda menghubungkannya.</div></section>
+    <section class="card month empty-cal">
+      <div class="top"><h2>Desember</h2><small>Belum ada data</small></div>
+      <div class="cal"><span class="pad"></span><span>1</span><span>2</span><span>3</span><span>4</span><span>7</span><span>8</span><span>9</span><span>10</span><span>11</span><span>14</span><span>15</span><span>16</span><span>17</span><span>18</span></div>
+      <p class="ex">Hari kerja yang lengkap muncul di sini setelah Shelia terhubung.</p>
+    </section>
+   </div>
+   <section class="card panel">
+    <div class="hd"><h2>Siapkan Phoenix</h2><small>sekali saja, sekitar 3 menit</small><span class="sp"></span><span class="pill rest">0 dari 2 wajib</span></div>
+    <div>
+     <div class="st cur"><span class="num">1</span>
+      <div><strong>Shelia</strong><p>Untuk absen masuk dan pulang dengan foto wajah. Pakai NIK dan password Shelia.</p>
+       <div class="login">
+        <div class="inp"><label>NIK</label><div class="box focus"><span class="caret"></span></div></div>
+        <div class="inp"><label>Password</label><div class="box"></div></div>
+        <button class="btn">Masuk ke Shelia</button>
+       </div>
+       <div class="acts">Disimpan di browser ini. Pengingat aktif setelah login.</div>
+      </div><span class="tag need">Wajib</span></div>
+     <div class="st"><span class="num">2</span>
+      <div><strong>MagangHub</strong><p>Ekstensi Chrome mengambil token dan mengirim log lewat situs MagangHub di browser ini.</p>
+       <div class="acts"><button class="btn o">Pasang ekstensi</button>3 langkah, sekitar 1 menit</div>
+      </div><span class="tag need">Wajib</span></div>
+     <div class="st"><span class="num">3</span>
+      <div><strong>Draf otomatis</strong><p>Phoenix menulis draf log dari commit hari ini. Perlu link repo, token baca, dan API key DeepSeek.</p>
+       <div class="acts"><button class="btn o">Atur draf otomatis</button>Bisa diatur nanti</div>
+      </div><span class="tag">Opsional</span></div>
+     <div class="st"><span class="num">4</span>
+      <div><strong>Logbook</strong><p>Hanya kalau kantor meminta logbook harian. Barisnya terisi dari Aktivitas log harian.</p>
+       <div class="acts"><button class="btn o">Hubungkan Logbook</button>Email dan PIN Logbook</div>
+      </div><span class="tag">Opsional</span></div>
+    </div>
+    <div class="cardfoot">Setelah Shelia dan MagangHub siap, panel ini berganti ke tugas hari ini.</div>
+   </section>
+  </div>
+ </div></div>
+</div>
+
+<!-- ============ 2. LATE CHECK-IN ============ -->
+<div class="cap" id="s2"><b>2</b><h2>Masuk terlambat, dua shift, lupa pulang kemarin</h2><p>Semua tetap di panel kamera. Catatan kemarin tidak memblokir absen hari ini. Shift kemarin dipilih otomatis. Alasan wajib ada di atas tombol, dengan alasan terakhir sebagai chip.</p></div>
+<div class="frame" data-day="Senin" data-time="08.27" data-badge="4">
+ <div class="main"><div class="page">
+  <div class="title"><h1>Hari ini</h1><span class="date">Senin, 14 Desember 2026</span><span class="sp"></span>
+   <span class="prog"><span>0 dari 4 selesai</span> <span class="seg"><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></span></span></div>
+  <div class="grid">
+   <div style="display:grid;gap:20px">
+    <section class="card"><div class="day">
+      <div class="now"><span>08.27</span><i></i></div>
+      <div class="row cur iswarn"><span class="time warn">lewat 08.15</span><span class="dot open warn"><svg viewBox="0 0 24 24"><path d="M12 7v6M12 17v.5"/></svg></span><div><strong>Masuk</strong><p>Terlambat 12 menit, alasan wajib</p></div></div>
+      <div class="row"><span class="time">sebelum 17.00</span><span class="dot"></span><div><strong>Log harian</strong><p>Draf dibuat otomatis sore nanti</p></div></div>
+      <div class="row"><span class="time"></span><span class="dot"></span><div><strong>Logbook</strong><p>Ikut terkirim dengan log harian</p></div></div>
+      <div class="row"><span class="time">17.00</span><span class="dot"></span><div><strong>Pulang</strong><p>Kamera siap jam 17.00</p></div></div>
+     </div><div class="cardfoot">Dibuka dari pengingat Chrome jam 08.25.</div></section>
+    <section class="card month">
+      <div class="top"><h2>Desember</h2><small>8 dari 9 hari kerja lengkap</small></div>
+      <div class="cal"><span class="pad"></span><span class="ok">1</span><span class="ok">2</span><span class="ok">3</span><span class="ok">4</span><span class="ok">7</span><span class="ok">8</span><span class="ok">9</span><span class="ok">10</span><span class="half" title="Belum check-out">11</span><span class="today">14</span><span class="later">15</span><span class="later">16</span><span class="later">17</span><span class="later">18</span></div>
+      <div class="legend"><span><i class="ok">✓</i>Lengkap</span><span><i class="half">!</i>Belum lengkap</span></div>
+    </section>
+   </div>
+   <section class="card panel">
+    <div class="hd"><h2>Absen masuk</h2><small>Shelia</small><span class="sp"></span><span class="pill live"><i></i>Kamera menyala</span></div>
+    <div class="body">
+     <div class="note warn"><svg class="i"><use href="#i-warn"/></svg><span class="tx"><b>Jumat, 11 Desember belum check-out</b> dan sudah lewat batas. Ajukan koreksi supaya hari itu lengkap.</span><a>Ajukan koreksi</a></div>
+     <div class="segc"><span class="lbl">Shift</span><button aria-pressed="true"><svg class="i xs"><use href="#i-ok"/></svg>Reguler, 08.00 sampai 17.00</button><button aria-pressed="false">Siang, 13.00 sampai 21.00</button><small>Sama dengan kemarin</small></div>
+     <div class="cam sm"><div class="noise"></div><svg class="oval" viewBox="0 0 200 260"><ellipse cx="100" cy="130" rx="86" ry="116"/></svg><p class="guide">Posisikan wajah di dalam garis</p></div>
+     <div class="facts"><div><p>Shift</p><strong>Reguler</strong></div><div><p>Lokasi</p><strong>Di dalam area, 12 m</strong></div><div class="warn"><p>Jam masuk</p><strong><svg class="i xs"><use href="#i-clock"/></svg>Terlambat 12 menit</strong></div></div>
+     <div class="field"><div class="fl">Alasan terlambat <span class="sp"></span><span class="n">0 / 10</span></div>
+      <div class="ta" style="min-height:52px"><span class="ph">Wajib, 10 sampai 255 karakter. HR membaca alasan ini.</span></div>
+      <div class="chips"><span>Terakhir dipakai:</span><button>Macet parah di jalan menuju kantor</button><button>Antar keluarga berobat</button><button>Hujan deras sejak pagi</button></div></div>
+     <div class="foot"><button class="btn g">Unggah foto</button><span class="sp"></span><span class="hint">Isi alasan dulu.<br>Spasi juga mengambil foto.</span>
+      <button class="btn lg"><span class="sheen"></span>Ambil foto dan check-in</button></div>
+    </div>
+   </section>
+  </div>
+ </div></div>
+</div>
+
+<!-- ============ 3. FACE BYPASS + OUTSIDE AREA ============ -->
+<div class="cap" id="s3"><b>3</b><h2>Wajah gagal 3 kali, di luar area</h2><p>Oval berubah amber, tanpa getar. Ubin Lokasi dan Wajah memberi label, ikon dan tint. Tombol utama menyebut akibatnya. Pesan asli Shelia tetap ada di Detail.</p></div>
+<div class="frame" data-day="Senin" data-time="07.58" data-badge="4">
+ <div class="main"><div class="page">
+  <div class="title"><h1>Hari ini</h1><span class="date">Senin, 14 Desember 2026</span><span class="sp"></span>
+   <span class="prog"><span>0 dari 4 selesai</span> <span class="seg"><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></span></span></div>
+  <div class="grid">
+   <div style="display:grid;gap:20px">
+    <section class="card"><div class="day">
+      <div class="now"><span>07.58</span><i></i></div>
+      <div class="row cur iswarn"><span class="time">sebelum 08.15</span><span class="dot open warn"><svg viewBox="0 0 24 24"><path d="M12 7v6M12 17v.5"/></svg></span><div><strong>Masuk</strong><p>Wajah belum cocok, bisa dikirim untuk HR</p></div></div>
+      <div class="row"><span class="time">sebelum 17.00</span><span class="dot"></span><div><strong>Log harian</strong><p>Draf dibuat otomatis sore nanti</p></div></div>
+      <div class="row"><span class="time"></span><span class="dot"></span><div><strong>Logbook</strong><p>Ikut terkirim dengan log harian</p></div></div>
+      <div class="row"><span class="time">17.00</span><span class="dot"></span><div><strong>Pulang</strong><p>Kamera siap jam 17.00</p></div></div>
+     </div><div class="cardfoot">Pengingat berhenti setelah absen terkirim.</div></section>
+   </div>
+   <section class="card panel">
+    <div class="hd"><h2>Absen masuk</h2><small>Shelia</small><span class="sp"></span><span class="pill warn"><svg class="i xs"><use href="#i-warn"/></svg>Foto tersimpan</span></div>
+    <div class="body">
+     <div class="cam fail"><div class="noise"></div>
+      <svg class="sil" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice"><circle cx="200" cy="128" r="54" fill="#FFFFFF24"/><path d="M104 300c10-64 50-96 96-96s86 32 96 96z" fill="#FFFFFF1A"/></svg>
+      <svg class="oval" viewBox="0 0 200 260"><ellipse cx="100" cy="130" rx="86" ry="116"/></svg><p class="guide">Wajah belum cocok. Foto ini tetap bisa dikirim.</p></div>
+     <div class="facts"><div><p>Shift</p><strong>Reguler, 08.00 sampai 17.00</strong></div><div class="warn"><p>Lokasi</p><strong><svg class="i xs"><use href="#i-warn"/></svg>Di luar area, 340 m</strong></div><div class="warn"><p>Wajah</p><strong><svg class="i xs"><use href="#i-warn"/></svg>Gagal 3 kali</strong></div></div>
+     <div class="note info" style="margin-top:14px"><svg class="i"><use href="#i-info"/></svg><span class="tx"><b>Verifikasi wajah gagal 3 kali.</b> Absen tetap bisa dikirim dengan foto ini. HR memeriksanya nanti. Kesempatan ini berlaku sampai 08.23.</span></div>
+     <div class="note warn"><svg class="i"><use href="#i-warn"/></svg><span class="tx"><b>Posisi 340 m dari kantor.</b> Site ini menerima absen dari luar area, tetapi HR ikut memeriksa.</span></div>
+     <details class="tech"><summary>Detail dari Shelia</summary><code>Wajah tidak cocok dengan foto profil di HRIS.
+Sisa percobaan verifikasi wajah: 0.</code></details>
+     <div class="foot"><button class="btn g">Ganti foto</button><span class="sp"></span><span class="hint">Tercatat dengan tanda<br>Menunggu pemeriksaan HR.</span>
+      <button class="btn lg"><span class="sheen"></span>Kirim untuk diperiksa HR</button></div>
+    </div>
+   </section>
+  </div>
+ </div></div>
+</div>
+
+<!-- ============ 4. DRAFT BLOCKERS ============ -->
+<div class="cap" id="s4"><b>4</b><h2>Tanpa commit, isian kurang, token habis</h2><p>Draf tidak pernah hilang karena koneksi. Token yang habis hanya mengubah kartu MagangHub, dan tombol biru pindah ke sana. Tombol kirim tetap bisa diklik dan memfokuskan masalah pertama.</p></div>
+<div class="frame" data-day="Senin" data-time="16.31" data-badge="3">
+ <div class="main"><div class="page">
+  <div class="title"><h1>Hari ini</h1><span class="date">Senin, 14 Desember 2026</span><span class="sp"></span>
+   <span class="prog"><span>1 dari 4 selesai</span> <span class="seg"><i class="on"><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></span></span></div>
+  <div class="grid">
+   <div style="display:grid;gap:20px">
+    <section class="card"><div class="day">
+      <div class="row isdone"><span class="time">08.02</span><span class="dot done"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></svg></span><div><strong>Masuk</strong><p>Di dalam area, wajah cocok</p></div></div>
+      <div class="now"><span>16.31</span><i></i></div>
+      <div class="row cur iswarn"><span class="time">sebelum 17.00</span><span class="dot open warn"><svg viewBox="0 0 24 24"><path d="M12 7v6M12 17v.5"/></svg></span><div><strong>Log harian</strong><p>Kendala kurang 16 karakter, MagangHub perlu login</p></div></div>
+      <div class="row"><span class="time"></span><span class="dot open"></span><div><strong>Logbook</strong><p>Ikut terkirim dengan log harian</p></div></div>
+      <div class="row"><span class="time">17.00</span><span class="dot"></span><div><strong>Pulang</strong><p>Kamera siap jam 17.00, 29 m lagi</p></div></div>
+     </div><div class="cardfoot">Kalau log belum terkirim, Telegram mengingatkan jam 17.30.</div></section>
+   </div>
+   <section class="card panel">
+    <div class="hd"><h2>Log harian</h2><small>untuk MagangHub dan Logbook</small><span class="sp"></span><button class="btn o">Buat dari tanggal lain</button></div>
+    <div class="body">
+     <div class="meta"><span>Hadir</span><span>Titik kantor Surabaya</span><a>Ubah titik</a></div>
+     <div class="stage warn"><svg class="i"><use href="#i-warn"/></svg><span class="tx"><b>Belum ada commit hari ini</b> di 2 repo. Tulis sendiri, atau buat draf dari commit kemarin.</span><a>Pakai commit kemarin</a></div>
+     <div class="field"><div class="fl">Aktivitas <span class="sp"></span><span class="n ok">120 / 100 ✓</span></div>
+      <div class="ta">Rapat perencanaan sprint bersama tim mobile, lalu membaca ulang alur persetujuan cuti supaya siap dikerjakan besok pagi.</div></div>
+     <div class="field"><div class="fl">Pembelajaran <span class="sp"></span><span class="n ok">122 / 100 ✓</span></div>
+      <div class="ta">Belajar membaca diagram alur persetujuan bertingkat dan cara memecah satu fitur besar menjadi tugas kecil yang bisa diuji.</div></div>
+     <div class="field"><div class="fl">Kendala <span class="sp"></span><span class="n short">84 / 100, kurang 16</span></div>
+      <div class="ta short typing">Belum ada akses ke server staging, jadi alur persetujuan belum bisa dicoba langsung.</div></div>
+     <div class="dests">
+      <div class="dest warn"><div class="t">MagangHub <span class="s"><svg class="i xs"><use href="#i-warn"/></svg>Perlu login</span></div>
+       <p>Token habis jam 15.10. Login di tab MagangHub yang terbuka, lalu kembali ke sini. Draf tetap aman.</p>
+       <div class="act"><button class="btn">Hubungkan lagi</button></div></div>
+      <div class="dest"><div class="t">Logbook <span class="s">Siap</span></div><p>Aktivitas, 08.00 sampai 17.00, bukti repo projectshelia-mobile.</p></div>
+     </div>
+     <div class="foot"><button class="btn g">Kosongkan</button><span class="sp"></span>
+      <span class="block">Belum bisa kirim:<br><a>Kendala kurang 16 karakter</a>, <a>login MagangHub</a></span>
+      <button class="btn lg wait">Kirim ke MagangHub dan Logbook</button></div>
+    </div>
+   </section>
+  </div>
+ </div></div>
+</div>
+
+<!-- ============ 5. PARTIAL SEND ============ -->
+<div class="cap" id="s5"><b>5</b><h2>Logbook terkirim, MagangHub gagal</h2><p>Setiap tujuan punya kartu dan hasilnya sendiri. Yang dicoba lagi hanya MagangHub, setelah Phoenix mengecek bahwa log hari ini belum ada. Progres jujur: 2 dari 4, segmen log merah.</p></div>
+<div class="frame" data-day="Senin" data-time="16.44" data-badge="2">
+ <div class="main"><div class="page">
+  <div class="title"><h1>Hari ini</h1><span class="date">Senin, 14 Desember 2026</span><span class="sp"></span>
+   <span class="prog"><span>2 dari 4 selesai</span> <span class="seg"><i class="on"><b></b></i><i class="fail"><b></b></i><i class="on"><b></b></i><i><b></b></i></span></span></div>
+  <div class="grid">
+   <div style="display:grid;gap:20px">
+    <section class="card"><div class="day">
+      <div class="row isdone"><span class="time">08.02</span><span class="dot done"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></svg></span><div><strong>Masuk</strong><p>Di dalam area, wajah cocok</p></div></div>
+      <div class="now"><span>16.44</span><i></i></div>
+      <div class="row cur isfail"><span class="time">sebelum 17.00</span><span class="dot fail"><svg viewBox="0 0 24 24"><path d="M8 8l8 8M16 8l-8 8"/></svg></span><div><strong>Log harian</strong><p>Belum terkirim, MagangHub sibuk</p></div></div>
+      <div class="row isdone"><span class="time">16.43</span><span class="dot done"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></svg></span><div><strong>Logbook</strong><p>Terisi, menunggu review mentor</p></div></div>
+      <div class="row"><span class="time">17.00</span><span class="dot"></span><div><strong>Pulang</strong><p>Kamera siap jam 17.00, 16 m lagi</p></div></div>
+     </div><div class="cardfoot">Logbook tidak dikirim ulang. Yang dicoba lagi hanya MagangHub.</div></section>
+   </div>
+   <section class="card panel">
+    <div class="hd"><h2>Log harian</h2><small>untuk MagangHub dan Logbook</small></div>
+    <div class="body">
+     <div class="note fail"><svg class="i"><use href="#i-fail"/></svg><span class="tx"><b>MagangHub belum menerima log.</b> MagangHub sedang sibuk. Phoenix sudah mengecek: belum ada log hari ini di MagangHub, jadi aman dikirim ulang. Draf tidak berubah.</span></div>
+     <div class="field"><div class="fl">Aktivitas <span class="ai on">Draf AI</span><span class="tagok"><svg class="i xs"><use href="#i-link"/></svg>Sudah di Logbook</span><span class="sp"></span><span class="n ok">181 / 100 ✓</span></div>
+      <div class="ta">Merombak halaman business trip sesuai frame: daftar memakai filter status menetap dan kartu dengan chip progres persetujuan. Menambahkan status chip dari langkah persetujuan server.</div></div>
+     <div class="field"><div class="fl">Pembelajaran <span class="ai on">Draf AI</span><span class="sp"></span><span class="n ok">149 / 100 ✓</span></div>
+      <div class="ta">Mempelajari cara memetakan langkah persetujuan dari server ke chip status, serta cara menjaga filter tetap tersimpan saat pengguna berpindah halaman.</div></div>
+     <div class="field"><div class="fl">Kendala <span class="ai on edited">Diubah</span><span class="sp"></span><span class="n ok">148 / 100 ✓</span></div>
+      <div class="ta">Status dari server sempat tidak lengkap untuk perjalanan lama, sehingga perlu nilai cadangan. Alur Tarik dan Hapus perlu dicek ulang di layar kecil.</div></div>
+     <div class="dests">
+      <div class="dest fail"><div class="t">MagangHub <span class="s"><svg class="i xs"><use href="#i-fail"/></svg>Gagal 16.43</span></div>
+       <p class="err">MagangHub sibuk (HTTP 503). Belum ada log hari ini di MagangHub.</p></div>
+      <div class="dest sent"><div class="t">Logbook <span class="s">✓ Terkirim 16.43</span></div><p>Terisi, menunggu review mentor.</p></div>
+     </div>
+     <details class="tech"><summary>Detail dari MagangHub</summary><code>MagangHub menolak (HTTP 503): Service Unavailable</code></details>
+     <div class="foot"><span class="hint" style="text-align:left">Dicek ulang sebelum kirim, jadi tidak terkirim dua kali.<br>Setelah klik, ada 10 detik untuk membatalkan.</span><span class="sp"></span>
+      <button class="btn lg ready"><span class="sheen"></span>Kirim ulang ke MagangHub <kbd>Ctrl ↵</kbd></button></div>
+    </div>
+   </section>
+  </div>
+ </div></div>
+</div>
+
+<!-- ============ 6. OFFLINE ============ -->
+<div class="cap" id="s6"><b>6</b><h2>Tanpa koneksi</h2><p>Banner gelap mendorong isi ke bawah, tidak menutupinya. Menulis tetap jalan dan tersimpan di browser. Tombol yang butuh internet nonaktif dengan alasan di sebelahnya. Saat koneksi kembali: banner hijau "Terhubung lagi. Status diperbarui." lalu tertutup. Tidak ada yang terkirim sendiri.</p></div>
+<div class="frame" data-day="Senin" data-time="10.12" data-badge="3">
+ <div class="main">
+  <div class="banner off" role="status"><svg class="i"><use href="#i-wifi"/></svg><span class="tx"><b>Tidak ada koneksi internet.</b> Teks Anda tersimpan di browser ini. Absen dan kirim log menunggu koneksi.</span><small>Mencoba lagi dalam 8 dtk</small><button class="btn o">Coba sekarang</button></div>
+  <div class="page">
+  <div class="title"><h1>Hari ini</h1><span class="date">Senin, 14 Desember 2026</span><span class="sp"></span>
+   <span class="prog"><span>1 dari 4 selesai</span> <span class="seg"><i class="on"><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></span></span></div>
+  <div class="grid">
+   <div style="display:grid;gap:20px">
+    <section class="card"><div class="day">
+      <div class="row isdone"><span class="time">08.02</span><span class="dot done"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></svg></span><div><strong>Masuk</strong><p>Di dalam area, wajah cocok</p></div></div>
+      <div class="now"><span>10.12</span><i></i></div>
+      <div class="row cur"><span class="time">sebelum 17.00</span><span class="dot open"></span><div><strong>Log harian</strong><p>Draf tersimpan di browser ini</p></div></div>
+      <div class="row"><span class="time"></span><span class="dot"></span><div><strong>Logbook</strong><p>Ikut terkirim dengan log harian</p></div></div>
+      <div class="row"><span class="time">17.00</span><span class="dot"></span><div><strong>Pulang</strong><p>Kamera siap jam 17.00</p></div></div>
+     </div><div class="cardfoot">Status terakhir diperbarui 09.58. Diperbarui lagi saat koneksi kembali.</div></section>
+   </div>
+   <section class="card panel">
+    <div class="hd"><h2>Log harian</h2><small>untuk MagangHub dan Logbook</small></div>
+    <div class="body">
+     <div class="meta"><span>Hadir</span><span>Titik kantor Surabaya</span><a>Ubah titik</a></div>
+     <div class="stage idle"><svg class="i"><use href="#i-wifi"/></svg><span class="tx">Draf otomatis butuh koneksi. Anda tetap bisa menulis sekarang.</span></div>
+     <div class="field"><div class="fl">Aktivitas <span class="sp"></span><span class="n">57 / 100</span></div>
+      <div class="ta typing">Memperbaiki tata letak kartu riwayat di layar kecil, lalu</div></div>
+     <div class="field"><div class="fl">Pembelajaran <span class="sp"></span><span class="n">0 / 100</span></div>
+      <div class="ta"><span class="ph">Apa yang Anda pelajari hari ini?</span></div></div>
+     <div class="field"><div class="fl">Kendala <span class="sp"></span><span class="n">0 / 100</span></div>
+      <div class="ta"><span class="ph">Apa yang menghambat, dan bagaimana Anda mengatasinya?</span></div></div>
+     <div class="dests">
+      <div class="dest"><div class="t">MagangHub <span class="s"><svg class="i xs"><use href="#i-wifi"/></svg>Menunggu koneksi</span></div><p>Tidak bisa dibatalkan setelah terkirim.</p></div>
+      <div class="dest"><div class="t">Logbook <span class="s"><svg class="i xs"><use href="#i-wifi"/></svg>Menunggu koneksi</span></div><p>Aktivitas, 08.00 sampai 17.00.</p></div>
+     </div>
+     <div class="foot"><span class="saved"><svg class="i xs"><use href="#i-ok"/></svg>Tersimpan di browser ini, 10.12</span><span class="sp"></span><span class="hint" id="why">Kirim butuh koneksi.</span>
+      <button class="btn lg" disabled aria-describedby="why">Kirim ke MagangHub dan Logbook</button></div>
+    </div>
+   </section>
+  </div>
+ </div></div>
+</div>
+
+<!-- ============ 7. NEW DAY (dark) ============ -->
+<div class="cap" id="s7"><b>7</b><h2>Tab terbuka semalaman, tema gelap</h2><p>Phoenix melihat tanggal berganti saat tab kembali aktif. Tanggal bergulir, kedua kolom berganti lewat view transition, semua status dimuat ulang. Draf kemarin tidak pernah muncul sebagai log hari ini.</p></div>
+<div class="frame" data-theme="dark" data-day="Selasa" data-time="07.36" data-badge="4">
+ <div class="main">
+  <div class="banner day" role="status"><svg class="i"><use href="#i-refresh"/></svg><span class="tx"><b>Hari sudah berganti.</b> Halaman diperbarui untuk Selasa, 15 Desember. Status Shelia, MagangHub dan Logbook dimuat ulang.</span><button class="btn g">Tutup</button></div>
+  <div class="page">
+  <div class="title"><h1>Hari ini</h1><span class="date">Selasa, 15 Desember 2026</span><span class="sp"></span>
+   <span class="prog"><span>0 dari 4 selesai</span> <span class="seg"><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></span></span></div>
+  <div class="grid">
+   <div style="display:grid;gap:20px">
+    <section class="card"><div class="day">
+      <div class="now"><span>07.36</span><i></i></div>
+      <div class="row cur"><span class="time">sebelum 08.15</span><span class="dot open"></span><div><strong>Masuk</strong><p>Dibuka sampai 08.15, kamera di kanan</p></div></div>
+      <div class="row"><span class="time">sebelum 17.00</span><span class="dot"></span><div><strong>Log harian</strong><p>Draf dibuat otomatis sore nanti</p></div></div>
+      <div class="row"><span class="time"></span><span class="dot"></span><div><strong>Logbook</strong><p>Ikut terkirim dengan log harian</p></div></div>
+      <div class="row"><span class="time">17.00</span><span class="dot"></span><div><strong>Pulang</strong><p>Kamera siap jam 17.00</p></div></div>
+     </div><div class="cardfoot">Diperbarui 07.36.</div></section>
+    <section class="card month">
+      <div class="top"><h2>Desember</h2><small>9 dari 10 hari kerja lengkap</small></div>
+      <div class="cal"><span class="pad"></span><span class="ok">1</span><span class="ok">2</span><span class="ok">3</span><span class="ok">4</span><span class="ok">7</span><span class="ok">8</span><span class="ok">9</span><span class="ok">10</span><span class="ok">11</span><span class="half" title="Log harian tidak terkirim">14</span><span class="today">15</span><span class="later">16</span><span class="later">17</span><span class="later">18</span></div>
+      <div class="legend"><span><i class="ok">✓</i>Lengkap</span><span><i class="half">!</i>Belum lengkap</span></div>
+    </section>
+   </div>
+   <section class="card panel">
+    <div class="hd"><h2>Absen masuk</h2><small>Shelia</small><span class="sp"></span><span class="pill live"><i></i>Kamera menyala</span></div>
+    <div class="body">
+     <div class="note warn"><svg class="i"><use href="#i-warn"/></svg><span class="tx"><b>Senin, 14 Desember: log harian tidak terkirim.</b> MagangHub hanya menerima log untuk hari ini. Teks Senin masih bisa disalin.</span><a>Salin teks Senin</a></div>
+     <div class="cam" style="margin-top:12px"><div class="noise"></div><svg class="oval" viewBox="0 0 200 260"><ellipse cx="100" cy="130" rx="86" ry="116"/></svg><p class="guide">Posisikan wajah di dalam garis</p></div>
+     <div class="facts"><div><p>Shift</p><strong>Reguler, 08.00 sampai 17.00</strong></div><div><p>Lokasi</p><strong>Di dalam area, 12 m</strong></div><div><p>Wajah</p><strong>Dicek setelah foto</strong></div></div>
+     <div class="foot"><button class="btn g">Unggah foto</button><span class="sp"></span><span class="hint">Spasi juga mengambil foto.</span>
+      <button class="btn lg ready"><span class="sheen"></span>Ambil foto dan check-in</button></div>
+    </div>
+   </section>
+  </div>
+ </div></div>
+</div>
+
+<!-- ============ 8. PUBLIC HOLIDAY ============ -->
+<div class="cap" id="s8"><b>8</b><h2>Libur nasional</h2><p>Tidak ada tombol biru, tidak ada progres, tidak ada gerak selain pergantian panel. Pengingat diam. Hari libur tidak dihitung di kartu bulan dan memakai garis tepi, bukan warna. Akhir pekan dan cuti memakai panel yang sama.</p></div>
+<div class="frame" data-day="Jumat" data-time="09.20" data-quiet data-rt="Pengingat diam" data-rs="Libur nasional. Aktif lagi Senin, 07.30.">
+ <div class="main"><div class="page">
+  <div class="title"><h1>Hari ini</h1><span class="date">Jumat, 25 Desember 2026</span><span class="sp"></span><span class="pill rest">Libur nasional</span></div>
+  <div class="grid">
+   <div style="display:grid;gap:20px">
+    <section class="card"><div class="day">
+      <div class="row isskip"><span class="time"></span><span class="dot skip"><svg viewBox="0 0 24 24"><path d="M8 12h8"/></svg></span><div><strong>Masuk</strong><p>Tidak perlu hari ini</p></div></div>
+      <div class="row isskip"><span class="time"></span><span class="dot skip"><svg viewBox="0 0 24 24"><path d="M8 12h8"/></svg></span><div><strong>Log harian</strong><p>Tidak perlu hari ini</p></div></div>
+      <div class="row isskip"><span class="time"></span><span class="dot skip"><svg viewBox="0 0 24 24"><path d="M8 12h8"/></svg></span><div><strong>Logbook</strong><p>Tidak perlu hari ini</p></div></div>
+      <div class="row isskip"><span class="time"></span><span class="dot skip"><svg viewBox="0 0 24 24"><path d="M8 12h8"/></svg></span><div><strong>Pulang</strong><p>Tidak perlu hari ini</p></div></div>
+     </div><div class="cardfoot">Tanggal libur dari kalender MagangHub.</div></section>
+    <section class="card month">
+      <div class="top"><h2>Desember</h2><small>17 dari 18 hari kerja lengkap</small></div>
+      <div class="cal"><span class="pad"></span><span class="ok">1</span><span class="ok">2</span><span class="ok">3</span><span class="ok">4</span><span class="ok">7</span><span class="ok">8</span><span class="half">9</span><span class="ok">10</span><span class="ok">11</span><span class="ok">14</span><span class="ok">15</span><span class="ok">16</span><span class="ok">17</span><span class="ok">18</span><span class="ok">21</span><span class="ok">22</span><span class="ok">23</span><span class="ok">24</span><span class="off today" title="Libur nasional">25</span></div>
+      <div class="legend"><span><i class="ok">✓</i>Lengkap</span><span><i class="half">!</i>Belum lengkap</span><span><i class="off"></i>Libur, tidak dihitung</span></div>
+    </section>
+   </div>
+   <section class="card panel rest">
+    <svg class="art" viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="44" fill="var(--chip)"/><path d="M58 26a24 24 0 1 0 12 34 20 20 0 0 1-12-34z" fill="none" stroke="var(--primary-ink)" stroke-width="3" stroke-linejoin="round"/><circle cx="66" cy="30" r="2" fill="var(--primary-ink)"/><circle cx="74" cy="44" r="1.5" fill="var(--primary-ink)"/></svg>
+    <h2>Libur nasional, Hari Raya Natal</h2>
+    <p class="lead">Tidak ada absen dan log hari ini. Pengingat Telegram dan Chrome diam sampai hari kerja berikutnya.</p>
+    <div class="proof"><div style="--i:0"><span>Absen masuk dan pulang</span><b>Tidak perlu</b></div><div style="--i:1"><span>Log harian dan Logbook</span><b>Tidak perlu</b></div><div style="--i:2"><span>Pengingat</span><b>Diam sampai Senin, 07.30</b></div></div>
+    <p class="next"><b>Senin, 28 Desember:</b> absen masuk dibuka 07.30.</p>
+    <div class="later">Tetap bekerja hari ini? <button class="btn o">Buka absen</button></div>
+   </section>
+  </div>
+ </div></div>
+</div>
+
+<!-- ============ 9. PHONE 390 ============ -->
+<div class="cap" id="s9" style="width:auto;max-width:1440px;justify-content:center"><b>9</b><h2>Ponsel 390 px: masuk dari ponsel</h2><p style="flex:none;max-width:640px">Satu kolom. Rail jadi menu. Tombol utama menempel di bawah, dalam jangkauan jempol, tinggi 48 px. Baris log menjelaskan kenapa log dikirim dari komputer.</p></div>
+<div class="phone">
+ <div class="ptop"><button class="icon" aria-label="Menu"><svg class="i"><use href="#i-menu"/></svg></button><span>Hari ini</span><span class="sp" style="flex:1"></span><span class="clock">Senin 07.52</span><span class="av">AP</span></div>
+ <div class="pbody">
+  <div class="ttl"><h1>Hari ini</h1><span>Senin, 14 Desember</span><small>0 dari 4 selesai</small></div>
+  <div class="mini" aria-label="0 dari 4 selesai"><div class="cur"><i></i>Masuk</div><div><i></i>Log</div><div><i></i>Logbook</div><div><i></i>Pulang</div></div>
+  <section class="card">
+   <div class="hd"><h2>Absen masuk</h2><small>sebelum 08.15</small><span class="sp"></span><span class="pill live"><i></i>Kamera</span></div>
+   <div class="body">
+    <div class="cam"><div class="noise"></div><svg class="oval" viewBox="0 0 200 260"><ellipse cx="100" cy="130" rx="86" ry="116"/></svg><p class="guide">Posisikan wajah di dalam garis</p></div>
+    <div class="facts"><div><p>Shift</p><strong>Reguler, 08.00 sampai 17.00</strong></div><div><p>Lokasi</p><strong>Di dalam area</strong></div></div>
+   </div>
+  </section>
+  <section class="card later">
+   <h3>Nanti hari ini</h3>
+   <div class="lrow"><svg class="i" style="color:var(--muted)"><use href="#i-laptop"/></svg><div><strong style="font-weight:600">Log harian</strong><p>Kirim dari Chrome di komputer. Ekstensi tidak jalan di ponsel.</p></div><small>17.00</small></div>
+   <div class="lrow"><svg class="i" style="color:var(--muted)"><use href="#i-link"/></svg><div><strong style="font-weight:600">Logbook</strong><p>Ikut terkirim dengan log harian</p></div><small></small></div>
+  </section>
+ </div>
+ <div class="pbar"><button class="btn g">Unggah</button><button class="btn lg ready"><span class="sheen"></span>Ambil foto dan check-in</button></div>
+</div>
+
+<script>
+// Only stamps the shared rail and header into each frame; every state is plain HTML above.
+document.querySelectorAll('.frame').forEach((f) => {
+  const d = f.dataset
+  f.insertAdjacentHTML('afterbegin', `<nav class="rail" aria-label="Menu utama"><div class="brand"><i></i>Phoenix</div>
+    <div class="nav on"><b></b><span class="n">Hari ini</span>${d.badge ? `<span class="badge">${d.badge}</span>` : ''}</div>
+    <div class="nav"><b></b><span class="n">Riwayat</span></div><div class="nav"><b></b><span class="n">Log API</span></div>
+    <div class="railfoot${'quiet' in d ? ' quiet' : ''}"><strong><i></i><span>${d.rt || 'Pengingat aktif'}</span></strong><span>${d.rs || 'Telegram dan Chrome, berhenti saat tugas selesai.'}</span></div></nav>`)
+  f.querySelector('.main').insertAdjacentHTML('afterbegin', `<header><span>Hari ini</span><span class="sp"></span>
+    <span class="clock">${d.day} ${d.time}</span><button class="icon" aria-label="Ganti tema">◐</button><span class="av">AP</span></header>`)
+})
+</script>
+</body>
+</html>
