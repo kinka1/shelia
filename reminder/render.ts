@@ -24,13 +24,13 @@ const tracked = (slot: Slot, rows: Row[]) => rows.filter((r) => (slot === 'masuk
 function grid(slot: Slot, rows: Row[], ended: boolean): string {
   const lines = slot === 'masuk'
     ? ['Nama      Shelia', '────────  ──────', ...rows.map((r) => nameCol(r.name) + cell(mark(r.shelia, r.masuk, ended), 2, 6))]
-    : ['Nama      Shelia  Log', '────────  ──────  ───', // Log = MagangHub, plus the logbook for those who use it
+    : ['Nama      Shelia  Log', '────────  ──────  ───', // Log = the MagangHub log only
        ...rows.map((r) => nameCol(r.name) + cell(mark(r.shelia, r.pulang, ended), 2, 6) + '  ' + cell(mark(r.maganghub, r.log, ended), 1, 3))]
   return `<pre>${lines.map((l) => l.trimEnd()).join('\n')}</pre>`
 }
 
-// What is still open per person: Shelia masuk in the morning; Shelia pulang and the log (MagangHub, plus the
-// Logbook for those who use it) in the afternoon.
+// What is still open per person: Shelia masuk in the morning; Shelia pulang and the log (MagangHub only,
+// the internal Logbook is not part of it) in the afternoon.
 const open = (slot: Slot, r: Row): ('masuk' | 'pulang' | 'log')[] => slot === 'masuk'
   ? (r.shelia && !r.masuk ? ['masuk'] : [])
   // Check-out is open only after a check-in: people on leave, sick or absent are never named for it.

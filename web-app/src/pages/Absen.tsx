@@ -79,7 +79,8 @@ function AbsenDay({ date }: { date: string }) {
   const log = logDone({ mhSent: !!sentAt, lbConnected: lb.connected, lbSent: lb.sent })
   const status = token && shelia.today ? JSON.stringify(remindStatus(shelia.today, log, date)) : ''
   useEffect(() => { if (status) void extRemind({ status: JSON.parse(status) }) }, [status])
-  useRemindReport({ date, sheliaToken: token, sheliaName: employee?.full_name, sheliaToday: shelia.today, mhConnected, log })
+  // Telegram's "Log" is the MagangHub log only; the internal Logbook stays in the Chrome reminder (`log` above).
+  useRemindReport({ date, sheliaToken: token, sheliaName: employee?.full_name, sheliaToday: shelia.today, mhConnected, log: !!sentAt })
 
   const day = dayModel({ date, now, holiday: !!me?.holiday, shelia: { loggedIn: !!token, today: shelia.today, failed: !!shelia.error && !shelia.today }, mh: { connected: mhConnected, sentAt: sentAt?.replace(':', '.') ?? null }, lb })
   // No badge on a weekend or holiday, and none until today's status has loaded.

@@ -22,7 +22,8 @@ vi.mock('@/features/maganghub/MagangHubCard', () => ({
   },
 }))
 vi.mock('@/features/remind/useRemindMe', () => ({ useRemindMe: () => ({ me: null, reload: vi.fn() }) }))
-vi.mock('@/features/remind/useRemindReport', () => ({ useRemindReport: () => {} }))
+const report = vi.hoisted(() => vi.fn())
+vi.mock('@/features/remind/useRemindReport', () => ({ useRemindReport: (p: unknown) => report(p) }))
 vi.mock('@/lib/extension', () => ({ extRemind: vi.fn(), useExtension: () => ({ version: '1.2.7' }) }))
 
 const MON = '2026-12-14'
@@ -155,6 +156,16 @@ describe('the completion peak', () => {
     ui()
     act(() => st.report.sent('13:05'))
     expect(document.querySelector('[data-peak]')).toBeNull() // already shown today
+  })
+})
+
+describe('the Telegram report', () => {
+  it('counts the log as MagangHub only: an unsent Logbook does not hold it back', () => {
+    st.mh = { connected: true, sentAt: '13:05' }
+    st.lb = { connected: true, sent: false, error: false }
+    ui()
+    const last = report.mock.calls.at(-1)![0] as { log: boolean }
+    expect(last.log).toBe(true)
   })
 })
 
