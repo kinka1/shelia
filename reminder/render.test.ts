@@ -8,12 +8,12 @@ const rows = [r('Bagas', { shelia: true, maganghub: true, pulang: true }), r('Ri
 test('pulang table', () => {
   assert.equal(renderTable('pulang', '2026-11-18', rows), [
     '⏰ <b>Absen pulang</b> · Rabu 18 Nov · 16:45', '',
-    '<pre>Nama      Shelia  MagangHub',
-    '────────  ──────  ─────────',
-    'Bagas       ✅        ⏳',
-    'Rina        ⏳        –',
-    'Dimas       –         ✅</pre>', '',
-    'Belum: Bagas (MagangHub)'].join('\n'))
+    '<pre>Nama      Shelia  Log',
+    '────────  ──────  ───',
+    'Bagas       ✅     ⏳',
+    'Rina        ⏳     –',
+    'Dimas       –      ✅</pre>', '',
+    'Belum: Bagas (Log)'].join('\n'))
 })
 
 test('masuk table has only Shelia people and the Shelia column', () => {
@@ -25,8 +25,8 @@ test('masuk table has only Shelia people and the Shelia column', () => {
 
 test('at the end of the day, still-open items turn from ⏳ to ❌', () => {
   const t = renderTable('pulang', '2026-11-18', rows, { ended: true })
-  assert.ok(t.includes('Bagas       ✅        ❌') && t.includes('Rina        ❌        –') && !t.includes('⏳'))
-  assert.ok(renderFinal('2026-11-18', rows).includes('Bagas       ✅        ❌') && !renderFinal('2026-11-18', rows).includes('⏳'))
+  assert.ok(t.includes('Bagas       ✅     ❌') && t.includes('Rina        ❌     –') && !t.includes('⏳'))
+  assert.ok(renderFinal('2026-11-18', rows).includes('Bagas       ✅     ❌') && !renderFinal('2026-11-18', rows).includes('⏳'))
 })
 
 test('all done', () => assert.match(renderTable('masuk', '2026-11-18', [r('A', { shelia: true, masuk: true })]), /Semua sudah ✅$/))
@@ -36,12 +36,12 @@ test('people on no platform are skipped', () => assert.ok(!renderTable('pulang',
 test('names are escaped and cut to 8', () => {
   const t = renderTable('pulang', '2026-11-18', [r('<b>&Panjangsekali', { maganghub: true })])
   assert.ok(t.includes('&lt;b&gt;&amp;Pan') && !t.includes('<b>&') && !t.includes('Panjangs'))
-  assert.equal(renderNudge('pulang', [r('<i>', { maganghub: true })]), 'Masih belum kirim log MagangHub: &lt;i&gt;')
+  assert.equal(renderNudge('pulang', [r('<i>', { maganghub: true })]), 'Masih belum kirim log: &lt;i&gt;')
 })
 
 test('nudges', () => {
   assert.equal(renderNudge('masuk', rows), 'Masih belum absen masuk Shelia: Bagas, Rina')
-  assert.equal(renderNudge('pulang', rows), 'Masih belum kirim log MagangHub: Bagas')
+  assert.equal(renderNudge('pulang', rows), 'Masih belum kirim log: Bagas')
   assert.equal(renderNudge('pulang', [r('A', { maganghub: true, log: true })]), null)
 })
 
