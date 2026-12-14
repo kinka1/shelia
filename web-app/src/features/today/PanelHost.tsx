@@ -11,8 +11,8 @@ export function PanelHost({ show, panels, refreshing = false }: { show: Panel; p
     return () => clearTimeout(t)
   }, [refreshing])
   return (
-    <div className="relative overflow-hidden rounded-lg [view-transition-name:hari-panel]">
-      {bar && <div className="absolute inset-x-0 top-0 h-0.5 overflow-hidden" aria-hidden><div className="h-full w-1/3 bg-primary animate-progress-sweep" /></div>}
+    <div className="relative [view-transition-name:hari-panel]">
+      {bar && <div className="absolute inset-x-0 top-0 z-10 h-0.5 overflow-hidden rounded-t-lg" aria-hidden><div className="h-full w-1/3 bg-primary animate-progress-sweep" /></div>}
       {(Object.keys(panels) as Panel[]).map((k) => (
         <section key={k} data-panel={k} hidden={k !== show} className="rounded-lg border bg-card p-5 [&_h2]:outline-none">
           {panels[k]}

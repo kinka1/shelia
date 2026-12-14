@@ -44,7 +44,7 @@ function Progress({ day, date }: { day: Day; date: string }) {
           <span className="flex gap-1" aria-hidden>
             {counted.map((d) => (
               <span key={d.key} data-testid="segment" data-done={d.state === 'done'}
-                className={cn('h-1.5 w-8 rounded-full transition-colors duration-travel ease-out', d.state === 'done' ? 'bg-success' : 'bg-muted')} />
+                className={cn('h-1.5 w-8 rounded-full transition-colors duration-travel ease-out', d.state === 'done' ? 'bg-success' : 'bg-border')} />
             ))}
           </span>
         </span>

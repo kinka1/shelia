@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { StrictMode } from 'react'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { BrowserRouter, MemoryRouter } from 'react-router-dom'
 import App from '@/App'
@@ -55,6 +56,13 @@ describe('AppShell', () => {
     expect(skip).toHaveAttribute('href', '#main')
     expect(skip.compareDocumentPosition(screen.getByRole('link', { name: /Hari ini/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(document.getElementById('main')).not.toBeNull()
+  })
+
+  it('the first load does not focus the h1, also under StrictMode (effects run twice)', () => {
+    saveSession('t', { full_name: 'Budi' })
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data: [] }))))
+    render(<StrictMode><MemoryRouter initialEntries={['/log-api']}><SessionProvider><App /></SessionProvider></MemoryRouter></StrictMode>)
+    expect(document.activeElement).toBe(document.body)
   })
 
   it('a route change focuses the page h1; the first load does not', async () => {

@@ -15,3 +15,8 @@ it('a refresh shows a 2 px bar after 400 ms and keeps the panel usable', () => {
   rerender(<PanelHost show="log" panels={{ log: <button>Kirim log</button> }} refreshing={false} />)
   expect(container.querySelector('.animate-progress-sweep')).toBeNull()
 })
+
+it('the host does not clip, so the phone action bar can stick to the screen', () => {
+  const { container } = render(<PanelHost show="log" panels={{ log: <p>x</p> }} />)
+  expect((container.firstChild as HTMLElement).className).not.toMatch(/overflow-hidden/)
+})

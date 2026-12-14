@@ -118,9 +118,11 @@ function Shell({ children }: { children: ReactNode }) {
 
   useEffect(() => { document.title = `${open ? `(${open}) ` : ''}${page} · Phoenix` }, [open, page])
   // A route change starts at the top with focus on the new page's h1; the first load leaves focus alone.
-  const first = useRef(true)
+  // Compared with the last path, not a "first run" flag: StrictMode runs effects twice on mount.
+  const lastPath = useRef(pathname)
   useEffect(() => {
-    if (first.current) { first.current = false; return }
+    if (lastPath.current === pathname) return
+    lastPath.current = pathname
     ;(document.scrollingElement ?? document.documentElement).scrollTop = 0
     const h = document.querySelector<HTMLElement>('#main h1')
     h?.setAttribute('tabindex', '-1')

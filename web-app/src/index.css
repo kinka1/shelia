@@ -258,3 +258,6 @@ html.theming::view-transition-new(root) {
 ::view-transition-new(hari-panel) { animation: hari-in var(--dur-enter) var(--ease-out) both; }
 @keyframes hari-out { to { opacity: 0; transform: translateY(-6px); } }
 @keyframes hari-in { from { opacity: 0; transform: translateY(10px); } }
+
+/* Headings take focus only to move a screen reader after a page or panel change; they are not controls. */
+h1[tabindex='-1']:focus-visible, h2[tabindex='-1']:focus-visible { outline: none; }
