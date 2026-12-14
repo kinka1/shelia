@@ -24,7 +24,7 @@ function Seg<T extends string>({ label, value, onChange, options }: {
 
 export default function LogApi() {
   const all = useApiLog()
-  const [source, setSource] = useState<'all' | 'shelia' | 'maganghub'>('all')
+  const [source, setSource] = useState<'all' | 'shelia' | 'maganghub' | 'logbook'>('all')
   const [status, setStatus] = useState<'all' | 'bad'>('all')
   const [q, setQ] = useState('')
   const [picked, setPicked] = useState<number>()
@@ -50,7 +50,7 @@ export default function LogApi() {
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2">
-            <Seg label="Sumber" value={source} onChange={setSource} options={[['all', 'Semua'], ['shelia', 'Shelia'], ['maganghub', 'MagangHub']]} />
+            <Seg label="Sumber" value={source} onChange={setSource} options={[['all', 'Semua'], ['shelia', 'Shelia'], ['maganghub', 'MagangHub'], ['logbook', 'Logbook']]} />
             <Seg label="Status" value={status} onChange={setStatus} options={[['all', 'Semua status'], ['bad', `Gagal (${failed})`]]} />
             <span className="flex-1" />
             <Input className="w-full sm:max-w-[260px]" placeholder="Cari path atau judul" aria-label="Cari" value={q} onChange={(e) => setQ(e.target.value)} />

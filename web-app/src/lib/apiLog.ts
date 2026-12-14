@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { describeBody, redactHeaders, redactJson, redactPath } from './redact'
 
-export type Source = 'shelia' | 'maganghub'
+export type Source = 'shelia' | 'maganghub' | 'logbook'
 export interface LogEntry {
   id: number; action: string; source: Source; method: string; path: string
   title: string; status: number | null; ms: number; at: number
@@ -67,10 +67,12 @@ export async function loggedFetch(url: string, init: RequestInit & { action: str
     resBody = String((e as Error)?.message ?? e)
     throw e
   } finally {
+    // Logbook calls all share one Apps Script path, so their title is the action label.
+    const logbook = url.startsWith('https://script.google.com/')
     const entry: LogEntry = {
       id: nextId++, action, method, path,
-      source: /^\/maganghub-api\//.test(path) ? 'maganghub' : 'shelia',
-      title: titleFor(method, path),
+      source: logbook ? 'logbook' : /^\/maganghub-api\//.test(path) ? 'maganghub' : 'shelia',
+      title: logbook ? action : titleFor(method, path),
       status: res ? res.status : null,
       ms: Date.now() - started, at: started,
       reqHeaders: redactHeaders(rest.headers), reqBody: describeBody(rest.body),
@@ -94,9 +96,11 @@ export function groupEntries(e: LogEntry[]): { key: string; action: string; at: 
 }
 
 export function explain(e: LogEntry): { bad: boolean; title: string; text: string } {
-  const b = (e.resBody && typeof e.resBody === 'object' ? e.resBody : {}) as { message?: unknown; error_code?: unknown }
+  const b = (e.resBody && typeof e.resBody === 'object' ? e.resBody : {}) as { message?: unknown; error_code?: unknown; status?: unknown }
   const msg = typeof b.message === 'string' ? b.message : ''
   if (e.status === null) return { bad: true, title: 'Gagal terhubung', text: 'Tidak bisa terhubung ke server.' }
+  // The logbook answers HTTP 200 with { status: 'error', message } when it refuses.
+  if (b.status === 'error') return { bad: true, title: 'Gagal', text: msg || 'Permintaan ditolak.' }
   if (e.status < 400) return { bad: false, title: 'Berhasil', text: msg || 'Permintaan berhasil.' }
   const title = `Gagal (${e.status})`
   if (e.status === 401 || e.status === 403) return { bad: true, title, text: 'Sesi atau token tidak berlaku. Masuk lagi.' }

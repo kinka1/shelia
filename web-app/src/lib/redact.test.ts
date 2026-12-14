@@ -14,6 +14,11 @@ describe('redact', () => {
     expect(redactJson({ meta: { Bypass_Token: 'x' } })).toEqual({ meta: { Bypass_Token: HIDDEN } })
   })
 
+  it('hides a pin, keeps words that only contain "pin"', () => {
+    expect(redactJson({ action: 'login', email: 'a@b.c', pin: '123456' })).toEqual({ action: 'login', email: 'a@b.c', pin: HIDDEN })
+    expect(redactJson({ shipping: 'x', pinned: 'y', PIN: 'z' })).toEqual({ shipping: 'x', pinned: 'y', PIN: HIDDEN })
+  })
+
   it('redacts the authorization header', () => {
     expect(redactHeaders({ authorization: 'Bearer abc', Accept: 'x' })).toEqual({ authorization: `Bearer ${HIDDEN}`, Accept: 'x' })
     const h = redactHeaders(new Headers({ Authorization: 'Bearer abc', Accept: 'x' }))

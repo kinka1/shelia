@@ -33,6 +33,12 @@ describe('loggedFetch', () => {
     expect(log().map((e) => e.source)).toEqual(['maganghub', 'shelia'])
   })
 
+  it('logs logbook calls with the action as title and the pin hidden', async () => {
+    stub(async () => json({ status: 'success' }))
+    await loggedFetch('https://script.google.com/macros/s/X/exec', { action: 'Cek logbook hari ini', method: 'POST', body: JSON.stringify({ action: 'getData', email: 'a@b.c', pin: '123456' }) })
+    expect(log()[0]).toMatchObject({ source: 'logbook', title: 'Cek logbook hari ini', reqBody: { action: 'getData', email: 'a@b.c', pin: HIDDEN } })
+  })
+
   it('records status null on network error and rethrows', async () => {
     stub(() => Promise.reject(new TypeError('boom')))
     await expect(loggedFetch('/api/x', { action: 'a' })).rejects.toThrow('boom')
@@ -97,6 +103,9 @@ describe('explain', () => {
     expect(r).toMatchObject({ bad: true, title: 'Gagal (422)' })
     expect(r.text).toContain('X')
     expect(r.text).toContain('ERR-HR-028')
+  })
+  it('explains a 200 answer with status error as a failure', () => {
+    expect(explain({ ...mk('a', 1), status: 200, resBody: { status: 'error', message: 'PIN salah' } })).toEqual({ bad: true, title: 'Gagal', text: 'PIN salah' })
   })
   it('explains success, network error and auth failure', () => {
     expect(explain(mk('a', 1))).toEqual({ bad: false, title: 'Berhasil', text: 'Permintaan berhasil.' })
