@@ -60,7 +60,9 @@ export type CalDay = { date: string; bucket: Bucket; mh: MhBucket | null; sessio
 
 const pad = (n: number) => String(n).padStart(2, '0')
 /** No duty is expected: a weekend or public holiday, or a cuti/izin day. A MagangHub log is not "missing" there. */
-const restDay = (date: string, bucket: Bucket) => weekday(date) >= 5 || !!holidayName(date) || bucket === 'cuti' || bucket === 'izin'
+const offDay = (date: string) => weekday(date) >= 5 || !!holidayName(date)
+/** Shelia asks nothing on cuti and izin days; MagangHub still wants the log (sent as Hadir). */
+const restDay = (date: string, bucket: Bucket) => offDay(date) || bucket === 'cuti' || bucket === 'izin'
 /** 0 = Monday … 6 = Sunday, from the date parts (no time zone involved). */
 export const weekday = (date: string) => {
   const [y, m, d] = date.split('-').map(Number)
@@ -82,17 +84,19 @@ export function monthDays(period: string, rows: SheliaRow[], logs: MhLog[], toda
     else if (date > today) bucket = 'nanti'
     else if (date === today) bucket = 'belum'
     else bucket = 'kosong'
-    const mh = log ? mhBucketOf(log.status) : !restDay(date, bucket) && date <= today ? 'belum_kirim' : null
+    const mh = log ? mhBucketOf(log.status) : !offDay(date) && date <= today ? 'belum_kirim' : null
     return { date, bucket, mh, sessions, log }
   })
 }
 
-/** Work days are Monday–Friday up to today, without public holidays and cuti/izin days; Hadir includes Terlambat and Dinas. */
+/** Work days are Monday–Friday up to today, without public holidays and cuti/izin days; log days keep cuti/izin.
+ *  Hadir includes Terlambat and Dinas. */
 export function monthCounts(days: CalDay[], today: string) {
   const has = (b: Bucket) => days.filter((d) => d.bucket === b).length
   return {
     hadir: has('hadir') + has('terlambat') + has('dinas'),
     workDays: days.filter((d) => d.date <= today && !restDay(d.date, d.bucket)).length,
+    logDays: days.filter((d) => d.date <= today && !offDay(d.date)).length,
     terlambat: has('terlambat'),
     tidakHadir: has('tidak_hadir'),
     logs: days.filter((d) => d.log).length,

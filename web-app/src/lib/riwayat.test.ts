@@ -46,7 +46,7 @@ describe('monthDays', () => {
     expect(monthDays('2026-10', [], [], '2026-11-17').filter((d) => d.bucket === 'tidak_hadir')).toHaveLength(0)
   })
   it('counts: work days so far, hadir includes late, days with a log', () => {
-    expect(monthCounts(days, '2026-11-17')).toEqual({ hadir: 2, workDays: 12, terlambat: 1, tidakHadir: 0, logs: 1, disetujui: 0, ditolak: 0 })
+    expect(monthCounts(days, '2026-11-17')).toEqual({ hadir: 2, workDays: 12, logDays: 12, terlambat: 1, tidakHadir: 0, logs: 1, disetujui: 0, ditolak: 0 })
   })
 })
 
@@ -136,9 +136,12 @@ describe('holidays and leave are neutral', () => {
     expect(day(24)).toMatchObject({ bucket: 'libur', mh: null }) // Cuti Bersama Natal
     expect(day(23)).toMatchObject({ bucket: 'kosong', mh: 'belum_kirim' })
   })
-  it('a cuti or izin day expects no MagangHub log', () => {
-    expect(day(10)).toMatchObject({ bucket: 'cuti', mh: null })
-    expect(day(11)).toMatchObject({ bucket: 'izin', mh: null })
+  it('a cuti or izin weekday still expects the MagangHub log (sent with Hadir, like Hari ini)', () => {
+    expect(day(10)).toMatchObject({ bucket: 'cuti', mh: 'belum_kirim' })
+    expect(day(11)).toMatchObject({ bucket: 'izin', mh: 'belum_kirim' })
+  })
+  it('log days count leave days, Shelia work days do not', () => {
+    expect(monthCounts(days, '2026-12-31').logDays).toBe(21)
   })
   it('work days leave out holidays and leave: 23 weekdays minus 24, 25, 10 and 11', () => {
     expect(monthCounts(days, '2026-12-31').workDays).toBe(19)

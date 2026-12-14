@@ -174,7 +174,7 @@ export default function Riwayat() {
                   <dl className="flex flex-col gap-3">
                   <div>
                     <dt className="text-xs font-medium text-muted-foreground">{main}</dt>
-                    <dd className="text-base font-semibold tabular-nums">{n} dari {counts.workDays} hari kerja</dd>
+                    <dd className="text-base font-semibold tabular-nums">{n} dari {head === 'MagangHub' ? counts.logDays : counts.workDays} hari kerja</dd>
                   </div>
                   {rest.map(([label, v, ink]) => (
                     <div key={label} className="flex items-baseline justify-between gap-3 border-t pt-3">
