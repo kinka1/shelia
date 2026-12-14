@@ -92,19 +92,28 @@ export default {
   		},
   		borderRadius: {
   			lg: 'var(--radius)',
-  			md: 'calc(var(--radius) - 2px)',
-  			sm: 'calc(var(--radius) - 4px)'
+  			md: 'calc(var(--radius) - 4px)',
+  			sm: 'calc(var(--radius) - 6px)',
+  			xs: '4px'
+  		},
+  		/* Five type steps (report 06 §2.2): xs 12, label 13, sm 14, base 16, plus page titles. */
+  		fontSize: {
+  			label: ['13px', '20px']
+  		},
+  		/* Motion tokens, same values as the --dur-* and --ease-* variables in index.css. */
+  		transitionDuration: {
+  			tap: '120ms',
+  			fade: '200ms',
+  			state: '300ms',
+  			enter: '400ms',
+  			travel: '600ms'
+  		},
+  		transitionTimingFunction: {
+  			out: 'cubic-bezier(.2,.8,.2,1)',
+  			in: 'cubic-bezier(.2,0,1,.9)',
+  			spring: 'cubic-bezier(.34,1.56,.64,1)'
   		},
   		keyframes: {
-  			/*
-  			 * Sorotan alasan di panel detail absensi. Bayangannya memakai
-  			 * `currentColor`, jadi warnanya ikut token teksnya dan tetap benar di
-  			 * mode gelap maupun terang tanpa hex yang ditanam di komponen.
-  			 */
-  			'reason-glow': {
-  				'0%, 100%': { textShadow: '0 0 4px currentColor' },
-  				'50%': { textShadow: '0 0 14px currentColor, 0 0 24px currentColor' }
-  			},
   			/*
   			 * Sapuan bar kemajuan yang tidak tahu persentasenya. Dipakai saat server
   			 * hanya mengirim jumlah baris yang sudah diproses tanpa jumlah totalnya,
@@ -114,10 +123,10 @@ export default {
   				'0%': { transform: 'translateX(-100%)' },
   				'100%': { transform: 'translateX(300%)' }
   			},
-  			/* Jari penunjuk yang bergoyang ke arah teks di sebelah kirinya. */
-  			'point-left': {
-  				'0%, 100%': { transform: 'translateX(0)' },
-  				'50%': { transform: 'translateX(-0.35rem)' }
+  			/* Skeleton loading sweep. */
+  			shimmer: {
+  				'0%': { backgroundPosition: '200% 0' },
+  				'100%': { backgroundPosition: '-200% 0' }
   			},
   			'accordion-down': {
   				from: {
@@ -153,8 +162,7 @@ export default {
   			}
   		},
   		animation: {
-  			'reason-glow': 'reason-glow 1.8s ease-in-out infinite',
-  			'point-left': 'point-left 0.9s ease-in-out infinite',
+  			shimmer: 'shimmer 1.2s linear infinite',
   			'progress-sweep': 'progress-sweep 1.4s ease-in-out infinite',
   			'accordion-down': 'accordion-down 0.2s ease-out',
   			'accordion-up': 'accordion-up 0.2s ease-out',
