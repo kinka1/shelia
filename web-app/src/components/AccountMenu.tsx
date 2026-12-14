@@ -13,6 +13,7 @@ import { getMhToken, signOutMh, tokenExpiry } from '@/lib/maganghub'
 import { remindHoliday, remindPlatforms } from '@/lib/remindApi'
 import { setTheme, useTheme, type Theme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
+import { useSetupOptional } from '@/features/setup/SetupProvider'
 
 // "Ayu Pratiwi Sari" -> "AP"
 const initials = (name: string) =>
@@ -32,6 +33,7 @@ export function AccountMenu({ remind }: { remind: ReturnType<typeof useRemindMe>
     if (pathname === '/' && d) window.dispatchEvent(new CustomEvent('phoenix:do', { detail: d }))
     else navigate(to)
   }
+  const needsAction = !!useSetupOptional()?.setup.needsAction
   const [, reread] = useState(0) // the MagangHub and Logbook states live in storage: read again on open
   const me = remind.me
   const name = employee?.full_name || me?.name || 'Karyawan'
@@ -50,8 +52,10 @@ export function AccountMenu({ remind }: { remind: ReturnType<typeof useRemindMe>
   return (
     <DropdownMenu onOpenChange={(o) => { if (o) { reread((n) => n + 1); void remind.reload() } }}>
       <DropdownMenuTrigger aria-label="Menu akun"
-        className="grid size-8 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary-ink">
+        className="relative grid size-8 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary-ink">
         {initials(name)}
+        {needsAction && <span className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-destructive ring-2 ring-card" aria-hidden />}
+        {needsAction && <span className="sr-only">Ada koneksi yang perlu tindakan</span>}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-72 max-md:w-[calc(100vw-1rem)]">
         <DropdownMenuLabel className="font-normal">
@@ -59,6 +63,7 @@ export function AccountMenu({ remind }: { remind: ReturnType<typeof useRemindMe>
           <div className="text-xs text-muted-foreground">{[employee?.nik, employee?.branch_name].filter(Boolean).join(' · ')}</div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => navigate('/koneksi')}>Koneksi</DropdownMenuItem>
         <DropdownMenuLabel className="text-xs font-semibold text-muted-foreground">Akun terhubung</DropdownMenuLabel>
         {conns.map((c) => (
           <div key={c.name} data-row className="flex items-center gap-2 px-2 py-1 text-sm max-md:min-h-12">

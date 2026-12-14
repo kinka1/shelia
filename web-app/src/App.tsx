@@ -8,6 +8,7 @@ import Masuk from '@/pages/Masuk'
 import Riwayat from '@/pages/Riwayat'
 import LogApi from '@/pages/LogApi'
 import Siapkan from '@/pages/Siapkan'
+import Koneksi from '@/pages/Koneksi'
 import UbahAbsen from '@/pages/UbahAbsen'
 
 /** First run only: no Shelia session, Shelia not skipped, setup never finished → the full-page login. */
@@ -29,6 +30,7 @@ export default function App() {
               <Routes>
                 <Route path="/" element={<Absen />} />
                 <Route path="/siapkan" element={<Siapkan />} />
+                <Route path="/koneksi" element={<Koneksi />} />
                 <Route path="/riwayat" element={<Riwayat />} />
                 <Route path="/riwayat-shelia" element={<Navigate to="/riwayat" replace />} />
                 <Route path="/riwayat-maganghub" element={<Navigate to="/riwayat" replace />} />
