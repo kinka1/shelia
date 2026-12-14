@@ -93,7 +93,24 @@ describe('Koneksi', () => {
     await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Batal' })))
     fireEvent.click(within(dialog).getByRole('button', { name: 'Hapus semua dari browser ini' }))
     await waitFor(() => expect(localStorage.getItem('absen.token')).toBeNull())
-    for (const k of ['maganghub.token', 'logbook.auth', 'generate.settings', 'setup.state']) expect(localStorage.getItem(k)).toBeNull()
+    for (const k of ['maganghub.token', 'logbook.auth', 'generate.settings', 'shelia.lastNik']) expect(localStorage.getItem(k)).toBeNull()
+    expect(JSON.parse(localStorage.getItem('setup.state') ?? '{}').done).toBeUndefined() // the first run starts again
+  })
+
+  it('after Keluar dan hapus semua, the next login starts the first run again', async () => {
+    localStorage.setItem('shelia.lastNik', '2024110012')
+    ui()
+    await screen.findByText('6 dari 6 sehat')
+    fireEvent.click(screen.getByRole('button', { name: 'Keluar dan hapus semua' }))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Hapus semua dari browser ini' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Selamat datang di Phoenix' })).toBeInTheDocument()
+    expect(screen.getByLabelText('NIK')).toHaveValue('')
+    fetchMock.mockImplementation(async (u: string) => new Response(JSON.stringify(String(u).endsWith('/auth/login')
+      ? { data: { token: 't2', employee: { full_name: 'Budi' } } } : { data: [] })))
+    fireEvent.change(screen.getByLabelText('NIK'), { target: { value: '99' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'x' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Masuk dan lanjutkan' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Siapkan Phoenix' })).toBeInTheDocument()
   })
 
   it('the tab title names the page, and rows that do not apply on this device show no health pill', async () => {

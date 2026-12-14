@@ -130,3 +130,26 @@ describe('Hari ini before setup is done', () => {
     expect(screen.queryByText('Siapkan Phoenix dulu')).toBeNull()
   })
 })
+
+describe('existing users after the deploy (no setup.state yet)', () => {
+  beforeEach(() => { localStorage.clear(); stubExt((m) => (m.type === 'hello' ? { ok: true, version: '1.2.7' } : { error: 'login' })) })
+  afterEach(() => { vi.unstubAllGlobals(); localStorage.clear() })
+
+  it('a set-up user with an expired MagangHub token gets no setup card and no /masuk', async () => {
+    saveSession('t', { full_name: 'Ayu' })
+    localStorage.setItem('maganghub.token', `${btoa('{}')}.${btoa(JSON.stringify({ exp: 1 }))}.s`)
+    vi.stubGlobal('fetch', vi.fn(async () => answer(200, { data: [] })))
+    ui('/')
+    fireEvent.click(await screen.findByRole('button', { name: /^Log harian/ }))
+    await screen.findByRole('heading', { name: 'Log harian' })
+    expect(screen.queryByText('Siapkan Phoenix dulu')).toBeNull()
+    expect(JSON.parse(localStorage.getItem('setup.state')!).done).toBe(true)
+  })
+
+  it('a MagangHub-only user is not sent to /masuk', async () => {
+    localStorage.setItem('maganghub.token', `${btoa('{}')}.${btoa(JSON.stringify({ exp: 4102444800 }))}.s`)
+    vi.stubGlobal('fetch', vi.fn(async () => answer(200, { data: [] })))
+    ui('/riwayat')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Riwayat' })).toBeInTheDocument()
+  })
+})

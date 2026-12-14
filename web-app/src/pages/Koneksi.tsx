@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { useSession } from '@/features/session/SessionProvider'
 import { useSetup } from '@/features/setup/SetupProvider'
-import type { Health, Step, StepKey } from '@/features/setup/setupModel'
+import { clearSetup, type Health, type Step, type StepKey } from '@/features/setup/setupModel'
 import { clearGenSettings, getGenSettings, setGenSettings } from '@/features/maganghub/GenerateSettings'
 import { extAvailable, extError, extToken } from '@/lib/extension'
 import { clearLbAuth, getLbAuth, setLbAuth } from '@/lib/logbook'
@@ -85,7 +85,8 @@ export default function Koneksi() {
     signOutMh(); clearLbAuth(); clearGenSettings()
     void remindPlatforms({ maganghub: false })
     await logout()
-    localStorage.removeItem('setup.state')
+    try { localStorage.removeItem('shelia.lastNik') } catch { /* storage blocked */ }
+    clearSetup()
     navigate('/masuk')
   }
 

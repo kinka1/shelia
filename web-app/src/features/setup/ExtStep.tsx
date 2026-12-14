@@ -9,7 +9,7 @@ const CARD = 'flex flex-col gap-1 rounded-md border p-3'
 
 /** The extension install. Chrome reloads the tab after an install; RESUME brings the user back here, and the
  *  MagangHub token is asked once quietly, then once with MagangHub's login if that fails. */
-export function ExtStep({ laptop, version, onToken }: { laptop: boolean; version: string | null | undefined; onToken: () => void }) {
+export function ExtStep({ laptop, version, onToken, onBusy }: { laptop: boolean; version: string | null | undefined; onToken: () => void; onBusy?: (busy: boolean) => void }) {
   const [hint, setHint] = useState(false)
   const [found, setFound] = useState(false)
   const asked = useRef(false)
@@ -18,11 +18,13 @@ export function ExtStep({ laptop, version, onToken }: { laptop: boolean; version
     if (!version || asked.current || sessionStorage.getItem(RESUME) !== 'ext') return
     asked.current = true
     setFound(true)
+    onBusy?.(true)
     void (async () => {
       let r = await extToken(false)
       if (!('ok' in r && r.ok && r.token)) r = await extToken(true)
       sessionStorage.removeItem(RESUME)
       if ('ok' in r && r.ok && r.token) { setMhToken(r.token); onToken() }
+      onBusy?.(false)
     })()
   }, [version]) // eslint-disable-line react-hooks/exhaustive-deps
 

@@ -23,6 +23,17 @@ describe('setup checks', () => {
     for (const s of [401, 403, 404]) { stub(s); expect(await checkRepo('https://gitlab.com/g/a', 'T')).toBe('rejected') }
     stub('throw'); expect(await checkRepo('https://gitlab.com/g/a', 'T')).toBe('network')
   })
+  it('a rate limit is not a rejected token: 429, or 403 with no requests left, is network', async () => {
+    stub(429); expect(await checkRepo('https://github.com/o/r', 'G')).toBe('network')
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 403, headers: { 'x-ratelimit-remaining': '0' } })))
+    expect(await checkRepo('https://github.com/o/r', 'G')).toBe('network')
+  })
+  it('an empty token sends no auth header', async () => {
+    const f = stub(200)
+    await checkRepo('https://gitlab.com/g/a', '')
+    expect(f).toHaveBeenCalledWith('https://gitlab.com/api/v4/projects/g%2Fa', expect.objectContaining({ headers: {} }))
+  })
+
   it('the DeepSeek key: GET /user/balance with a Bearer key', async () => {
     const f = stub(200)
     expect(await checkDeepseek('K')).toBe('ok')

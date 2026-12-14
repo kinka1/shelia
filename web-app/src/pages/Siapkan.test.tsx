@@ -122,11 +122,25 @@ describe('Siapkan: extension and MagangHub', () => {
     sessionStorage.setItem('setup.resume', 'ext')
     const send = stubExt((m) => (m.type === 'hello' ? { ok: true, version: '1.2.7' } : m.type === 'token' ? { ok: true, token: JWT } : null))
     ui()
-    expect(await screen.findByText('Terdeteksi')).toBeInTheDocument()
+    const found = await screen.findByText('Terdeteksi')
+    expect(found.closest('[data-panel]')).not.toHaveAttribute('hidden') // the user sees it
     await waitFor(() => expect(row(/MagangHub/)).toHaveTextContent(/Berlaku sampai/))
     const tokens = send.mock.calls.filter(([, m]) => m.type === 'token')
     expect(tokens.map(([, m]) => m.interactive)).toEqual([false])
     expect(sessionStorage.getItem('setup.resume')).toBeNull()
+  })
+
+  it('while the token is being asked, the extension step stays in view and no second request can start', async () => {
+    sessionStorage.setItem('setup.resume', 'ext')
+    let reply: (r: unknown) => void = () => {}
+    stubExt((m) => (m.type === 'hello' ? { ok: true, version: '1.2.7' } : m.type === 'token' ? new Promise((r) => { reply = r }) : null))
+    ui()
+    const found = await screen.findByText('Terdeteksi')
+    await new Promise((r) => setTimeout(r, 300))
+    expect(found.closest('[data-panel]')).not.toHaveAttribute('hidden')
+    expect(screen.queryByRole('button', { name: 'Hubungkan MagangHub' })).toBeNull()
+    reply({ ok: true, token: JWT })
+    await waitFor(() => expect(row(/MagangHub/)).toHaveTextContent(/Berlaku sampai/))
   })
 
   it('found, but no MagangHub session: the step asks MagangHub once more, with its login', async () => {

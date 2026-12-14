@@ -6,7 +6,7 @@ import { useRemindMe } from '@/features/remind/useRemindMe'
 import { useExtension } from '@/lib/extension'
 import { getLbAuth } from '@/lib/logbook'
 import { useMedia } from '@/lib/useMedia'
-import { readSetup, setupModel, writeSetup, type Setup, type StepKey, type Stored } from './setupModel'
+import { migrateSetup, readSetup, setupModel, writeSetup, type Setup, type StepKey, type Stored } from './setupModel'
 
 type Ctx = { setup: Setup; stored: Stored; update: (p: Partial<Stored>) => void; remind: ReturnType<typeof useRemindMe>; extVersion: string | null | undefined; refreshMh: () => void; laptop: boolean }
 const SetupCtx = createContext<Ctx | null>(null)
@@ -21,7 +21,7 @@ export function SetupProvider({ children }: { children: ReactNode }) {
   const mh = useMhToken()
   const remind = useRemindMe()
   const phone = useMedia('(max-width: 767px)')
-  const [stored, setStored] = useState(readSetup)
+  const [stored, setStored] = useState(() => { migrateSetup(); return readSetup() })
   const update = useCallback((p: Partial<Stored>) => writeSetup(p), [])
   useEffect(() => { const h = () => setStored(readSetup()); window.addEventListener('phoenix:setup', h); return () => window.removeEventListener('phoenix:setup', h) }, [])
   const seen = useRef(false) // the extension answered earlier in this session

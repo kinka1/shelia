@@ -99,8 +99,15 @@ export default function Siapkan() {
   // Back from Chrome's reload after the install: open the extension step again.
   const [picked, setPicked] = useState<StepKey | null>(() => (sessionStorage.getItem(RESUME) === 'ext' ? 'ext' : null))
   const shown = picked ?? setup.next ?? 'shelia'
+  // While the token is asked right after the install, the extension step stays in view ("Terdeteksi"), and the
+  // MagangHub step follows 400 ms after the request settles, so no second request can start from its button.
+  const [resuming, setResuming] = useState(false)
   const lastNext = useRef(setup.next)
-  useEffect(() => { if (lastNext.current !== setup.next) { lastNext.current = setup.next; setPicked(null) } }, [setup.next])
+  useEffect(() => { if (lastNext.current !== setup.next) { lastNext.current = setup.next; if (!resuming && sessionStorage.getItem(RESUME) !== 'ext') setPicked(null) } }, [setup.next]) // eslint-disable-line react-hooks/exhaustive-deps
+  const onResume = (busy: boolean) => {
+    setResuming(busy)
+    if (!busy) setTimeout(() => setPicked(null), 400)
+  }
   function pick(k: StepKey) {
     const swap = () => setPicked(k)
     if (k !== shown && canTransition()) document.startViewTransition(() => flushSync(swap)).updateCallbackDone.then(() => focusPanel(k))
@@ -131,12 +138,13 @@ export default function Siapkan() {
         <div className="rounded-lg border bg-card p-2"><StepList steps={setup.steps} current={shown} at={stored.at ?? {}} onPick={pick} /></div>
         <PanelHost show={shown} panels={{
           shelia: <>{setup.steps[0].state === 'done' ? <><H2>Masuk ke Shelia</H2><p className="text-sm">Sudah masuk sebagai {setup.steps[0].detail}.</p></> : <LoginPage />}</>,
-          ext: <ExtStep laptop={laptop} version={extVersion} onToken={refreshMh} />,
+          ext: <ExtStep laptop={laptop} version={extVersion} onToken={refreshMh} onBusy={onResume} />,
           mh: (
             <div className="flex flex-col gap-3">
               <H2>MagangHub</H2>
               {!laptop ? <p className="text-sm">Hubungkan dari Chrome di laptop.</p>
                 : setup.steps[2].state === 'done' ? <p className="text-sm">MagangHub terhubung. {setup.steps[2].detail}.</p>
+                : resuming ? <p className="text-sm">Menghubungkan MagangHub…</p>
                 : <MhConnectPanel installed={!!extVersion} expired={setup.steps[2].health === 'action'} onRefresh={refreshMh} />}
             </div>
           ),

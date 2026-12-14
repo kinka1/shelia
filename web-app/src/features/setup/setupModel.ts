@@ -64,6 +64,19 @@ export type Stored = {
   at?: Partial<Record<StepKey, number>> // when a step was first seen done, for the proof line
 }
 const KEY = 'setup.state'
+/** Users who set Phoenix up before this step existed have no setup.state: any saved connection means they are past
+ *  the first run, so they never see /masuk or the setup card after the deploy. Runs once (the key then exists). */
+export function migrateSetup(): void {
+  try {
+    if (localStorage.getItem(KEY) !== null) return
+    if (['absen.token', 'maganghub.token', 'logbook.auth', 'generate.settings', 'shelia.lastNik'].some((k) => localStorage.getItem(k))) writeSetup({ done: true })
+  } catch { /* storage blocked */ }
+}
+/** Keluar dan hapus semua: forget setup too, and tell the provider. */
+export function clearSetup(): void {
+  try { localStorage.removeItem(KEY) } catch { /* storage blocked */ }
+  window.dispatchEvent(new Event('phoenix:setup'))
+}
 export const readSetup = (): Stored => { try { const v = JSON.parse(localStorage.getItem(KEY) || '{}'); return v && typeof v === 'object' ? v : {} } catch { return {} } }
 /** Also tells the SetupProvider, so a write from anywhere (the Generate dialog) updates the rail and Koneksi. */
 export const writeSetup = (p: Partial<Stored>): void => {
