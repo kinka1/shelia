@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { mhItem, remindStatus, sheliaItem } from './Absen'
+import { render, screen } from '@testing-library/react'
+import { TodayStatus, lbItem, mhItem, remindStatus, sheliaItem } from './Absen'
 
 const base = { work_date: '2026-11-17', message: 'Silakan check-in' }
 const sess = (o: object) => [{ work_date: '2026-11-17', check_in_time: '2026-11-17 08:02:00', ...o }]
@@ -32,9 +33,27 @@ describe('sheliaItem (kartu status absen)', () => {
 describe('remindStatus (what the reminder extension is told)', () => {
   const d = '2026-11-17'
   it('checked in, not out, no log', () =>
-    expect(remindStatus({ status: 'checked_in', next_action: 'check_out' }, null, d)).toEqual({ date: d, masuk: true, pulang: false, log: false }))
+    expect(remindStatus({ status: 'checked_in', next_action: 'check_out' }, false, d)).toEqual({ date: d, masuk: true, pulang: false, log: false }))
   it('all done', () =>
-    expect(remindStatus({ status: 'checked_in', next_action: 'done' }, '16:50', d)).toEqual({ date: d, masuk: true, pulang: true, log: true }))
+    expect(remindStatus({ status: 'checked_in', next_action: 'done' }, true, d)).toEqual({ date: d, masuk: true, pulang: true, log: true }))
   it('not checked in yet', () =>
-    expect(remindStatus({ status: 'absent', next_action: 'check_in' }, null, d)).toEqual({ date: d, masuk: false, pulang: false, log: false }))
+    expect(remindStatus({ status: 'absent', next_action: 'check_in' }, false, d)).toEqual({ date: d, masuk: false, pulang: false, log: false }))
+})
+
+describe('Logbook in the status card', () => {
+  it('lbItem', () => {
+    expect(lbItem(false, false)).toMatchObject({ name: 'Logbook', tone: 'todo', value: 'Belum diisi', action: 'Isi log', target: 'form-maganghub' })
+    expect(lbItem(true, false)).toMatchObject({ tone: 'done', value: 'Terisi' })
+    expect(lbItem(false, true)).toMatchObject({ tone: 'todo', value: 'Status belum dimuat' })
+    expect(lbItem(false, true).action).toBeUndefined()
+  })
+
+  it('TodayStatus counts the logbook only when connected', () => {
+    const mh = mhItem('08:01', true), sh = sheliaItem(null, false, false)!
+    const { rerender } = render(<TodayStatus shelia={sh} mh={mh} lb={null} loading={false} />)
+    expect(screen.getByText('1 dari 2 selesai')).toBeInTheDocument()
+    expect(screen.queryByText('Logbook')).toBeNull()
+    rerender(<TodayStatus shelia={sh} mh={mh} lb={lbItem(true, false)} loading={false} />)
+    expect(screen.getByText('2 dari 3 selesai')).toBeInTheDocument()
+  })
 })

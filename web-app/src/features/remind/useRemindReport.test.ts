@@ -11,7 +11,7 @@ function stub() {
   return { f, bodies }
 }
 type P = Parameters<typeof useRemindReport>[0]
-const props = (o: Partial<P> = {}): P => ({ date: D, sheliaToken: null, sheliaName: undefined, sheliaToday: null, mhConnected: false, sentAt: null, ...o })
+const props = (o: Partial<P> = {}): P => ({ date: D, sheliaToken: null, sheliaName: undefined, sheliaToday: null, mhConnected: false, log: false, ...o })
 
 describe('useRemindReport', () => {
   it('Shelia session: reports the platform with the name, then today\'s flags', async () => {
@@ -22,10 +22,17 @@ describe('useRemindReport', () => {
   })
   it('MagangHub only: platform and the log, without any Shelia session', async () => {
     const s = stub()
-    renderHook(() => useRemindReport(props({ mhConnected: true, sentAt: '16:50' })))
+    renderHook(() => useRemindReport(props({ mhConnected: true, log: true })))
     await waitFor(() => expect(s.bodies()).toContainEqual(['/remind-api/me', { maganghub: true }]))
     await waitFor(() => expect(s.bodies()).toContainEqual(['/remind-api/me/today', { date: D, log: true }]))
     expect(s.bodies().some(([, b]) => 'shelia' in b)).toBe(false)
+  })
+  it('never reports log while it is false', async () => {
+    const s = stub()
+    renderHook(() => useRemindReport(props({ mhConnected: true, log: false })))
+    await waitFor(() => expect(s.bodies()).toContainEqual(['/remind-api/me', { maganghub: true }]))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(s.bodies().some(([u, b]) => u === '/remind-api/me/today' && 'log' in b)).toBe(false)
   })
   it('an expired MagangHub token or lost Shelia session never reports false', async () => {
     const s = stub()

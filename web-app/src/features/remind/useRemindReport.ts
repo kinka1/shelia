@@ -8,14 +8,15 @@ import { remindPlatforms, remindToday } from '@/lib/remindApi'
  * a lost session is not a logout; only the Keluar buttons report `false`.
  */
 export function useRemindReport(p: {
-  date: string; sheliaToken: string | null; sheliaName?: string; sheliaToday: any; mhConnected: boolean; sentAt: string | null
+  /** log: the merged flag, MagangHub sent and the logbook too when connected (see logDone). */
+  date: string; sheliaToken: string | null; sheliaName?: string; sheliaToday: any; mhConnected: boolean; log: boolean
 }) {
-  const { date, sheliaToken, sheliaName, mhConnected, sentAt } = p
+  const { date, sheliaToken, sheliaName, mhConnected, log } = p
   useEffect(() => { if (sheliaToken) void remindPlatforms({ shelia: true, ...(sheliaName ? { sheliaName } : {}) }) }, [sheliaToken, sheliaName])
   useEffect(() => { if (mhConnected) void remindPlatforms({ maganghub: true }) }, [mhConnected])
 
   const masuk = !!sheliaToken && !!p.sheliaToday && sheliaDone(p.sheliaToday)
   const pulang = masuk && p.sheliaToday?.next_action !== 'check_out'
   useEffect(() => { if (masuk) void remindToday(date, { masuk, pulang }) }, [date, masuk, pulang])
-  useEffect(() => { if (sentAt) void remindToday(date, { log: true }) }, [date, sentAt])
+  useEffect(() => { if (log) void remindToday(date, { log: true }) }, [date, log])
 }

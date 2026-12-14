@@ -11,6 +11,7 @@ import LoginPage from '@/features/session/LoginPage'
 import { fmtTime } from '@/lib/attendance'
 import { todayWIB } from '@/lib/dailyLog'
 import { extRemind } from '@/lib/extension'
+import { getLbAuth, logDone } from '@/lib/logbook'
 import { useRemindReport } from '@/features/remind/useRemindReport'
 import { cn } from '@/lib/utils'
 
@@ -45,10 +46,10 @@ export function sheliaItem(today: any, loading: boolean, loggedIn = true): Item 
   return { name: 'Shelia', tone: 'done', value: `Masuk ${inAt}${outAt !== '-' ? ` · pulang ${outAt}` : ''}${late}`, target: 'form-shelia' }
 }
 
-/** Today's done flags for the reminder in the extension. */
-export function remindStatus(today: any, sentAt: string | null, date: string) {
+/** Today's done flags for the reminder in the extension. `log` is the merged flag (see logDone). */
+export function remindStatus(today: any, log: boolean, date: string) {
   const masuk = sheliaDone(today)
-  return { date, masuk, pulang: masuk && today?.next_action !== 'check_out', log: !!sentAt }
+  return { date, masuk, pulang: masuk && today?.next_action !== 'check_out', log }
 }
 
 export function mhItem(sentAt: string | null, connected: boolean): Item {
@@ -57,8 +58,16 @@ export function mhItem(sentAt: string | null, connected: boolean): Item {
   return { name: 'MagangHub', tone: 'todo', value: 'Belum diisi', action: 'Isi log', target: 'form-maganghub' }
 }
 
-function TodayStatus({ shelia, mh, loading }: { shelia: Item | null; mh: Item; loading: boolean }) {
-  const items = shelia ? [shelia, mh] : null
+/** Only shown while the logbook is connected in this browser (only some interns use it). */
+export function lbItem(sent: boolean, error: boolean): Item {
+  if (sent) return { name: 'Logbook', tone: 'done', value: 'Terisi', target: 'form-logbook' }
+  if (error) return { name: 'Logbook', tone: 'todo', value: 'Status belum dimuat', target: 'form-logbook' }
+  return { name: 'Logbook', tone: 'todo', value: 'Belum diisi', action: 'Isi log', target: 'form-maganghub' }
+}
+
+export function TodayStatus({ shelia, mh, lb, loading }: { shelia: Item | null; mh: Item; lb: Item | null; loading: boolean }) {
+  const items = shelia ? [shelia, mh, ...(lb ? [lb] : [])] : null
+  const count = lb ? 3 : 2
   const n = items ? items.filter((i) => i.tone === 'done').length : 0
   const next = items?.find((i) => i.action)
   const date = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(Date.now())
@@ -71,11 +80,11 @@ function TodayStatus({ shelia, mh, loading }: { shelia: Item | null; mh: Item; l
           <h1 id="status-title" className="text-[15px] font-semibold">Status absen hari ini</h1>
           <span className="text-[13px] text-muted-foreground">{date}</span>
           <span className="flex-1" />
-          {items && <span className="text-xs font-semibold text-muted-foreground">{n} dari 2 selesai</span>}
+          {items && <span className="text-xs font-semibold text-muted-foreground">{n} dari {count} selesai</span>}
         </div>
-        <div className="grid divide-y sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+        <div className={cn('grid divide-y sm:divide-x sm:divide-y-0', count === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
           {!items
-            ? [0, 1].map((i) => <div key={i} className="px-5 py-4"><Skeleton className="h-14 w-full" /></div>)
+            ? Array.from({ length: count }, (_, i) => i).map((i) => <div key={i} className="px-5 py-4"><Skeleton className="h-14 w-full" /></div>)
             : items.map((it) => {
                 const t = TONE[it.tone]
                 return (
@@ -107,15 +116,17 @@ export default function Absen() {
   const shelia = useToday(!!token)
   const [sentAt, setSentAt] = useState<string | null>(null)
   const [mhConnected, setMhConnected] = useState(false)
-  const status = token && shelia.today ? JSON.stringify(remindStatus(shelia.today, sentAt, todayWIB())) : ''
+  const [lb, setLb] = useState(() => ({ connected: !!getLbAuth(), sent: false, error: false }))
+  const log = logDone({ mhSent: !!sentAt, lbConnected: lb.connected, lbSent: lb.sent })
+  const status = token && shelia.today ? JSON.stringify(remindStatus(shelia.today, log, todayWIB())) : ''
   useEffect(() => { if (status) void extRemind({ status: JSON.parse(status) }) }, [status])
-  useRemindReport({ date: todayWIB(), sheliaToken: token, sheliaName: employee?.full_name, sheliaToday: shelia.today, mhConnected, sentAt })
+  useRemindReport({ date: todayWIB(), sheliaToken: token, sheliaName: employee?.full_name, sheliaToday: shelia.today, mhConnected, log })
   return (
     <div className="space-y-5">
-      <TodayStatus shelia={sheliaItem(shelia.today, shelia.loading, !!token)} mh={mhItem(sentAt, mhConnected)} loading={!!token && shelia.loading} />
+      <TodayStatus shelia={sheliaItem(shelia.today, shelia.loading, !!token)} mh={mhItem(sentAt, mhConnected)} lb={lb.connected ? lbItem(lb.sent, lb.error) : null} loading={!!token && shelia.loading} />
       <div className="grid items-start gap-5 lg:grid-cols-2">
         <Card id="form-shelia" className="scroll-mt-20 p-5 shadow-none">{token ? <SheliaCard {...shelia} /> : <LoginPage />}</Card>
-        <Card id="form-maganghub" className="scroll-mt-20 p-5 shadow-none"><MagangHubCard onSentAt={setSentAt} onConnected={setMhConnected} /></Card>
+        <Card id="form-maganghub" className="scroll-mt-20 p-5 shadow-none"><MagangHubCard onSentAt={setSentAt} onConnected={setMhConnected} onLogbook={setLb} /></Card>
       </div>
     </div>
   )
