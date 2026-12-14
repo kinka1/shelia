@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { HIDDEN } from './redact'
-import { clearLog, explain, groupEntries, loggedFetch, titleFor, useApiLog, type LogEntry } from './apiLog'
+import { clearLog, explain, loggedFetch, titleFor, useApiLog, type LogEntry } from './apiLog'
 
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status })
 const stub = (impl: () => Promise<Response>) => vi.stubGlobal('fetch', vi.fn(impl))
@@ -72,20 +72,6 @@ describe('loggedFetch', () => {
 const mk = (action: string, id: number): LogEntry => ({
   id, action, source: 'shelia', method: 'GET', path: '/x', title: 't', status: 200, ms: 1, at: id,
   reqHeaders: {}, reqBody: null, resHeaders: {}, resBody: null,
-})
-
-describe('groupEntries', () => {
-  it('merges consecutive same-action entries and splits on change', () => {
-    const g = groupEntries([mk('A', 4), mk('A', 3), mk('B', 2), mk('A', 1)])
-    expect(g.map((x) => [x.action, x.entries.length])).toEqual([['A', 2], ['B', 1], ['A', 1]])
-    expect(new Set(g.map((x) => x.key)).size).toBe(3)
-  })
-
-  it('keeps a group key stable when a newer entry joins it', () => {
-    const before = groupEntries([mk('A', 2), mk('A', 1)])[0].key
-    const after = groupEntries([mk('A', 3), mk('A', 2), mk('A', 1)])[0].key
-    expect(after).toBe(before)
-  })
 })
 
 describe('titleFor', () => {

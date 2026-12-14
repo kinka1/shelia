@@ -99,18 +99,6 @@ export async function loggedFetch(url: string, init: RequestInit & { action: str
   }
 }
 
-export function groupEntries(e: LogEntry[]): { key: string; action: string; at: number; entries: LogEntry[] }[] {
-  const groups: { key: string; action: string; at: number; entries: LogEntry[] }[] = []
-  for (const x of e) {
-    const last = groups[groups.length - 1]
-    if (last && last.action === x.action) last.entries.push(x)
-    else groups.push({ key: `${x.action}-${x.id}`, action: x.action, at: x.at, entries: [x] })
-  }
-  // Entries are newest first; the oldest id is fixed once a group exists, so the key survives new joiners.
-  for (const g of groups) g.key = `${g.action}-${g.entries[g.entries.length - 1].id}`
-  return groups
-}
-
 export function explain(e: LogEntry): { bad: boolean; title: string; text: string } {
   if (e.status === 'pending') return { bad: false, title: 'Menunggu', text: 'Menunggu jawaban.' }
   const b = (e.resBody && typeof e.resBody === 'object' ? e.resBody : {}) as { message?: unknown; error_code?: unknown; status?: unknown }

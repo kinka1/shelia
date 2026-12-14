@@ -1,43 +1,73 @@
-import { StatusPill } from '@/features/shelia/Sessions'
-import { groupEntries, isBad, type LogEntry } from '@/lib/apiLog'
-import { wib } from '@/lib/time'
+import { ChevronRight, CircleCheck, CircleX, LoaderCircle } from 'lucide-react'
+import { causeOf, isBad, isStale, type ActionCard, type LogEntry } from '@/lib/apiLog'
+import { cn } from '@/lib/utils'
 
-const METHOD: Record<string, string> = {
-  GET: 'bg-success/10 text-success-ink',
-  POST: 'bg-primary/10 text-primary-ink',
+const SRC = { shelia: 'Shelia', maganghub: 'MagangHub', logbook: 'Logbook' } as const
+export const clock = (ms: number) => new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
+  .format(ms).replace(/[:.]/g, '.')
+const dur = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1).replace('.', ',')} s` : `${ms} ms`)
+/** The Logbook path is one long Apps Script URL: show the action instead. */
+export const shortPath = (e: LogEntry) => (e.source === 'logbook' ? `Logbook · ${e.method} ${e.title}` : e.path)
+
+export function Pill({ e, now }: { e: LogEntry; now: number }) {
+  if (e.status === 'pending') return <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{isStale(e, now) ? 'Tidak ada jawaban' : 'Menunggu'}</span>
+  const bad = isBad(e)
+  return (
+    <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums', bad ? 'bg-destructive/10 text-destructive-ink' : 'bg-success/10 text-success-ink')}>
+      {e.status === null ? 'Gagal' : bad ? e.status : `OK ${e.status}`}
+    </span>
+  )
 }
 
-export function LogList({ entries, selectedId, onSelect }: {
-  entries: LogEntry[]; selectedId: number | undefined; onSelect: (id: number) => void
+function Icon({ c }: { c: ActionCard }) {
+  if (c.pending) return <LoaderCircle className="size-4 animate-spin text-muted-foreground" aria-hidden />
+  return c.bad ? <CircleX className="size-4 text-destructive-ink" aria-hidden /> : <CircleCheck className="size-4 text-success-ink" aria-hidden />
+}
+
+/** One card per user action; open state is decided by the page and stays fixed. */
+export function LogList({ cards, open, onToggle, selectedId, onSelect, onlyBad, now }: {
+  cards: ActionCard[]; open: (key: string) => boolean; onToggle: (key: string) => void
+  selectedId: number | undefined; onSelect: (id: number) => void; onlyBad: boolean; now: number
 }) {
   return (
-    <div>
-      {groupEntries(entries).map((g, gi) => (
-        <section key={g.key}>
-          {/* Daftar newest first, jadi entri terakhir adalah yang tertua. */}
-          <h3 className={`mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.04em] text-muted-foreground ${gi ? 'mt-4' : ''}`}>
-            {g.action} · {wib(g.entries[g.entries.length - 1].at)}<span aria-hidden className="h-px flex-1 bg-border" />
-          </h3>
-          <ul>
-            {g.entries.map((e) => {
-              const bad = isBad(e)
-              return (
-                <li key={e.id}>
-                  <button
-                    type="button" data-testid="log-row" aria-pressed={e.id === selectedId} onClick={() => onSelect(e.id)}
-                    className="mb-1.5 grid w-full grid-cols-[52px_1fr_auto] items-center gap-x-3 gap-y-0.5 rounded-lg border bg-card px-3 py-3 text-left transition-colors hover:bg-muted/50 aria-pressed:border-primary/45 aria-pressed:bg-primary/[0.04] aria-pressed:ring-[3px] aria-pressed:ring-primary/10"
-                  >
-                    <span className={`rounded py-1 text-center font-mono text-xs font-semibold leading-none ${METHOD[e.method] ?? 'bg-muted text-muted-foreground'}`}>{e.method}</span>
-                    <span className="min-w-0 text-sm font-semibold">{e.title}</span>
-                    <StatusPill status={bad ? 'rejected' : 'closed'} label={String(e.status ?? 'Gagal')} />
-                    <span className="col-span-2 col-start-2 break-all font-mono text-xs leading-[1.4] text-muted-foreground">{e.path} · {e.ms} ms</span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        </section>
-      ))}
+    <div className="flex flex-col gap-2">
+      {cards.map((c) => {
+        const isOpen = open(c.key)
+        const rows = onlyBad ? c.entries.filter(isBad) : c.entries
+        return (
+          <section key={c.key} className="rounded-lg border bg-card">
+            <button type="button" aria-expanded={isOpen} onClick={() => onToggle(c.key)}
+              className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm">
+              <Icon c={c} />
+              <span className="flex-1 font-semibold">{c.action}</span>
+              <span className="text-xs text-muted-foreground">{c.entries.length} panggilan · {dur(c.ms)} · {clock(c.at)}</span>
+              <ChevronRight className={cn('size-4 text-muted-foreground transition-transform duration-fade', isOpen && 'rotate-90')} aria-hidden />
+            </button>
+            {isOpen && (
+              <ul className="flex flex-col border-t">
+                {rows.map((e) => {
+                  const cause = causeOf(e)
+                  return (
+                    <li key={e.id}>
+                      <button type="button" data-testid="log-row" aria-current={e.id === selectedId ? true : undefined} onClick={() => onSelect(e.id)}
+                        className={cn('flex w-full flex-col gap-0.5 border-l-2 border-transparent px-3 py-2 text-left transition-colors duration-fade hover:bg-muted',
+                          e.id === selectedId && 'border-primary bg-primary/5')}>
+                        <span className="flex items-center gap-2">
+                          <span className="flex-1 text-sm font-medium">{e.title}</span>
+                          <Pill e={e} now={now} />
+                          <span className="text-xs tabular-nums text-muted-foreground">{e.status === 'pending' ? dur(now - e.at) : dur(e.ms)}</span>
+                        </span>
+                        {cause && <span className="text-label text-destructive-ink">{cause}</span>}
+                        <span className="truncate font-mono text-xs text-muted-foreground">{e.source === 'logbook' ? shortPath(e) : `${SRC[e.source]} · ${e.method} ${e.path}`}</span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </section>
+        )
+      })}
     </div>
   )
 }
