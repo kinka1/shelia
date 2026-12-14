@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, CircleDashed, CircleDot, PieChart } from 'lucide-react'
@@ -9,6 +10,7 @@ import { getLbAuth, lbMonth } from '@/lib/logbook'
 import { bucketOf, BUCKET, fetchMhMonth, fetchSheliaMonth, KIND_LABEL, riwayatMonth, weekday, type DayKind, type LbRow, type Mark, type RDay, type SheliaRow } from '@/lib/riwayat'
 import type { MhLog, MhStatus } from '@/lib/maganghub'
 import { useMedia } from '@/lib/useMedia'
+import { canTransition } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 
 const MH_SITE = 'https://monev.maganghub.kemnaker.go.id/'
@@ -90,6 +92,13 @@ export default function Riwayat() {
   const day = month.days.find((d) => d.date === selected)
   const title = monthTitle(period)
 
+  // Month change: the grid slides (index.css, view-transition-name cal); instant without motion.
+  function goMonth(p: string) {
+    const travel = p > period ? 'next' : 'prev'
+    if (!canTransition()) return setPeriod(p)
+    document.documentElement.dataset.travel = travel
+    document.startViewTransition(() => flushSync(() => setPeriod(p)))
+  }
   function pick(date: string, focus = false) {
     setPicked(date)
     if (date.slice(0, 7) !== period) setPeriod(date.slice(0, 7))
@@ -131,10 +140,10 @@ export default function Riwayat() {
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h1 className="text-xl font-semibold tracking-[-0.02em]">Riwayat</h1>
         <span className="flex-1" />
-        <Button variant="outline" size="icon" className="max-md:size-11" aria-label="Bulan sebelumnya" onClick={() => setPeriod(shiftMonth(period, -1))}><ChevronLeft aria-hidden /></Button>
+        <Button variant="outline" size="icon" className="max-md:size-11" aria-label="Bulan sebelumnya" onClick={() => goMonth(shiftMonth(period, -1))}><ChevronLeft aria-hidden /></Button>
         <span className="min-w-36 text-center text-base font-semibold" aria-live="polite">{title}</span>
-        <Button variant="outline" size="icon" className="max-md:size-11" aria-label="Bulan berikutnya" disabled={period >= current} onClick={() => setPeriod(shiftMonth(period, 1))}><ChevronRight aria-hidden /></Button>
-        <Button variant="outline" disabled={period === current} onClick={() => setPeriod(current)}>Bulan ini</Button>
+        <Button variant="outline" size="icon" className="max-md:size-11" aria-label="Bulan berikutnya" disabled={period >= current} onClick={() => goMonth(shiftMonth(period, 1))}><ChevronRight aria-hidden /></Button>
+        <Button variant="outline" disabled={period === current} onClick={() => goMonth(current)}>Bulan ini</Button>
       </div>
 
       <p className="text-base font-semibold">{ready ? `${c.lengkap} dari ${c.workDays} hari kerja lengkap` : `Memuat ${title}…`}</p>
@@ -233,12 +242,13 @@ function DayCell({ d, loading, selected, today, phone, dim, refFn, onPick, onKey
       className={cn('flex min-h-[52px] flex-col gap-1 rounded-md border p-1 text-left transition-opacity duration-fade md:min-h-[76px] md:p-2',
         today && 'ring-2 ring-inset ring-primary', dim && 'opacity-35', d.kind === 'off' && 'bg-muted')}>
       <span className="flex items-center justify-between">
-        <span className={cn('grid size-6 place-items-center rounded-full text-xs font-semibold tabular-nums transition-colors duration-fade', selected && 'bg-primary text-primary-foreground')}>{Number(d.date.slice(8))}</span>
+        <span className={cn('grid size-6 place-items-center rounded-full text-xs font-semibold tabular-nums transition-colors duration-fade', selected && 'bg-primary text-primary-foreground animate-in zoom-in-75 duration-state ease-spring')}>{Number(d.date.slice(8))}</span>
         {!loading && <I.icon className={cn('size-3.5', I.ink)} aria-hidden />}
       </span>
       {!phone && !loading && d.word && <span className="truncate text-xs text-muted-foreground">{d.word}</span>}
       <span className="mt-auto flex gap-0.5" aria-hidden>
-        {marks.map(([k, m]) => <span key={k} className={cn('h-1 flex-1 rounded-full', loading ? 'animate-pulse bg-muted' : d.kind === 'later' ? 'bg-border' : MARK[m])} />)}
+        {marks.map(([k, m]) => <span key={k} style={{ transitionDelay: `${Math.min(Number(d.date.slice(8)) * 12, 400)}ms` }}
+          className={cn('h-1 flex-1 rounded-full transition-colors duration-enter ease-out', loading ? 'animate-pulse bg-muted' : d.kind === 'later' ? 'bg-border' : MARK[m])} />)}
       </span>
     </button>
   )

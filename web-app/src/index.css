@@ -261,3 +261,10 @@ html.theming::view-transition-new(root) {
 
 /* Headings take focus only to move a screen reader after a page or panel change; they are not controls. */
 h1[tabindex='-1']:focus-visible, h2[tabindex='-1']:focus-visible { outline: none; }
+
+/* Riwayat month change: the grid leaves 12 px toward where it came from and the new month comes in from the travel side. */
+::view-transition-old(cal) { animation: cal-out 160ms var(--ease-in) both; }
+::view-transition-new(cal) { animation: cal-in 260ms var(--ease-out) both; }
+@keyframes cal-out { to { opacity: 0; transform: translateX(calc(var(--cal-dir, 1) * -12px)); } }
+@keyframes cal-in { from { opacity: 0; transform: translateX(calc(var(--cal-dir, 1) * 12px)); } }
+html[data-travel='prev'] { --cal-dir: -1; }

@@ -138,4 +138,27 @@ describe('Riwayat', () => {
     await screen.findByText(/hari kerja lengkap/)
     expect(document.body.textContent).not.toMatch(/[–—]/)
   })
+
+  it('on a phone: no Pekan column, no words in the cells, and the legend is an Arti tanda disclosure', async () => {
+    const real = window.matchMedia
+    window.matchMedia = ((q: string) => ({ matches: q === '(max-width: 767px)', addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+    try {
+      stub(); ui()
+      await screen.findByText(/hari kerja lengkap/)
+      expect(screen.queryByRole('columnheader', { name: 'Pekan' })).toBeNull()
+      expect(cell(10)).not.toHaveTextContent('Log ditolak')
+      expect(screen.getByText('Arti tanda').tagName).toBe('SUMMARY')
+    } finally { window.matchMedia = real }
+  })
+
+  it('a month change runs inside a view transition when motion is allowed', async () => {
+    const start = vi.fn((cb: () => void) => { cb(); return { ready: Promise.resolve(), finished: Promise.resolve(), updateCallbackDone: Promise.resolve() } })
+    Object.assign(document, { startViewTransition: start })
+    try {
+      stub(); ui()
+      await screen.findByText(/hari kerja lengkap/)
+      fireEvent.click(screen.getByRole('button', { name: 'Bulan sebelumnya' }))
+      expect(start).toHaveBeenCalledTimes(1)
+    } finally { delete (document as { startViewTransition?: unknown }).startViewTransition }
+  })
 })
