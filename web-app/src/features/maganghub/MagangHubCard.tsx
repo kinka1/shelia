@@ -52,7 +52,8 @@ export function MagangHubCard({ onSentAt, onConnected, onLogbook }: {
   const mh = useMhToken()
   // The page's status card shows the same connection, so it hears about every change.
   useEffect(() => { onConnected?.(mh.status === 'ok') }, [mh.status, onConnected])
-  const date = todayWIB() // locked to today, like MagangHub's own form
+  // Locked to the day the card opened for, like MagangHub's own form. A new day gets a new card (the page keys it by date).
+  const [date] = useState(todayWIB)
   const lb = useLogbook(date)
   // The status card counts the logbook only while it is connected in this browser.
   useEffect(() => { onLogbook?.({ connected: !!lb.auth, sent: lb.status === 'sent', error: lb.status === 'error' }) }, [lb.auth, lb.status, onLogbook])

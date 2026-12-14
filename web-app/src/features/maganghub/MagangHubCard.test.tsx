@@ -556,3 +556,17 @@ describe('MagangHubCard logbook send', () => {
     expect(lbCalls()).toEqual([])
   })
 })
+
+describe('MagangHubCard day', () => {
+  afterEach(() => vi.useRealTimers())
+  it('keeps the day it was opened for: a re-render after midnight never moves yesterday\'s form to today', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-14T16:59:00Z')) // 23.59 WIB
+    setup()
+    const { rerender } = render(<MagangHubCard />)
+    expect(await screen.findByLabelText('Tanggal')).toHaveValue('14 Des 2026')
+    vi.setSystemTime(new Date('2026-12-14T17:01:00Z')) // 00.01 WIB, the page has not swapped the card yet
+    rerender(<MagangHubCard />)
+    expect(screen.getByLabelText('Tanggal')).toHaveValue('14 Des 2026')
+  })
+})

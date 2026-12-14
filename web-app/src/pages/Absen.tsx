@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
 import { CheckCircle2, CircleDashed, Clock3 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -9,7 +10,7 @@ import { useToday } from '@/features/shelia/useToday'
 import { useSession } from '@/features/session/SessionProvider'
 import LoginPage from '@/features/session/LoginPage'
 import { fmtTime } from '@/lib/attendance'
-import { todayWIB } from '@/lib/dailyLog'
+import { useWibDate } from '@/lib/useWibDate'
 import { extRemind } from '@/lib/extension'
 import { getLbAuth, logDone } from '@/lib/logbook'
 import { useRemindReport } from '@/features/remind/useRemindReport'
@@ -114,19 +115,30 @@ export function TodayStatus({ shelia, mh, lb, loading }: { shelia: Item | null; 
 export default function Absen() {
   const { token, employee } = useSession()
   const shelia = useToday(!!token)
+  const date = useWibDate()
   const [sentAt, setSentAt] = useState<string | null>(null)
+  // A tab left open past midnight: yesterday's status and texts must not carry over. The MagangHub card is keyed
+  // by the date (so its form state starts fresh), and Shelia's status loads again.
+  const shownDate = useRef(date)
+  useEffect(() => {
+    if (shownDate.current === date) return
+    shownDate.current = date
+    setSentAt(null)
+    if (token) void shelia.reload()
+    toast('Hari sudah berganti. Status hari ini dimuat ulang.')
+  }, [date]) // eslint-disable-line react-hooks/exhaustive-deps
   const [mhConnected, setMhConnected] = useState(false)
   const [lb, setLb] = useState(() => ({ connected: !!getLbAuth(), sent: false, error: false }))
   const log = logDone({ mhSent: !!sentAt, lbConnected: lb.connected, lbSent: lb.sent })
-  const status = token && shelia.today ? JSON.stringify(remindStatus(shelia.today, log, todayWIB())) : ''
+  const status = token && shelia.today ? JSON.stringify(remindStatus(shelia.today, log, date)) : ''
   useEffect(() => { if (status) void extRemind({ status: JSON.parse(status) }) }, [status])
-  useRemindReport({ date: todayWIB(), sheliaToken: token, sheliaName: employee?.full_name, sheliaToday: shelia.today, mhConnected, log })
+  useRemindReport({ date, sheliaToken: token, sheliaName: employee?.full_name, sheliaToday: shelia.today, mhConnected, log })
   return (
     <div className="space-y-5">
       <TodayStatus shelia={sheliaItem(shelia.today, shelia.loading, !!token)} mh={mhItem(sentAt, mhConnected)} lb={lb.connected ? lbItem(lb.sent, lb.error) : null} loading={!!token && shelia.loading} />
       <div className="grid items-start gap-5 lg:grid-cols-2">
         <Card id="form-shelia" className="scroll-mt-20 p-5 shadow-none">{token ? <SheliaCard {...shelia} /> : <LoginPage />}</Card>
-        <Card id="form-maganghub" className="scroll-mt-20 p-5 shadow-none"><MagangHubCard onSentAt={setSentAt} onConnected={setMhConnected} onLogbook={setLb} /></Card>
+        <Card id="form-maganghub" className="scroll-mt-20 p-5 shadow-none"><MagangHubCard key={date} onSentAt={setSentAt} onConnected={setMhConnected} onLogbook={setLb} /></Card>
       </div>
     </div>
   )
