@@ -195,7 +195,7 @@ describe('AppShell', () => {
     for (const old of ['/riwayat-shelia', '/riwayat-maganghub']) {
       const { unmount } = render(<MemoryRouter initialEntries={[old]}><SessionProvider><App /></SessionProvider></MemoryRouter>)
       expect(screen.getByRole('heading', { level: 1, name: 'Riwayat' })).toBeInTheDocument()
-      expect(await screen.findByText('Shelia belum login')).toBeInTheDocument()
+      expect(await screen.findByText(/Hubungkan Shelia untuk menghitung absen/)).toBeInTheDocument()
       unmount()
     }
     render(<MemoryRouter initialEntries={['/']}><SessionProvider><App /></SessionProvider></MemoryRouter>)

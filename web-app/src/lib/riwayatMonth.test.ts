@@ -50,6 +50,15 @@ describe('riwayatMonth', () => {
     expect(day(r, 3)).toMatchObject({ kind: 'lengkap', marks: { log: 'unknown' } })
     expect(r.counts.logs).toBeNull()
   })
+  it('a day where no duty is known at all is not counted (never Lengkap from nothing)', () => {
+    const r = run({ shelia: 'unknown', logs: 'unknown' })
+    expect(day(r, 3).kind).toBe('off')
+    expect(r.counts.workDays).toBe(0)
+  })
+  it('a rejection in the review state field counts too', () => {
+    expect(day(run({ shelia: [inOut('2026-12-10')], logs: [{ ...log('2026-12-10'), status: 'PRESENT', state: 'REJECTED' }] }), 10).kind).toBe('tindakan')
+  })
+
   it('without the Logbook there is no Logbook mark', () => {
     expect(day(run({ shelia: [inOut('2026-12-03')], logs: [log('2026-12-03')] }), 3).marks.logbook).toBeUndefined()
   })

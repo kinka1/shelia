@@ -5,122 +5,137 @@ import Riwayat from './Riwayat'
 import { saveSession } from '@/lib/shelia'
 import { SessionProvider } from '@/features/session/SessionProvider'
 
-const json = (b: unknown) => new Response(JSON.stringify(b))
-const NOV = [{ attendance_date: '2026-11-03 00:00:00', status: 'checked_out', shift: { name: 'Pagi' }, check_in: { check_in_time: '2026-11-03 08:01:00' }, check_out: { check_out_time: '2026-11-03 17:02:00' } }]
-const LOGS = [{ date: '2026-11-03', state: 'PENDING', activity_log: 'Fix bug login', lesson_learned: 'Belajar token', obstacles: 'Tidak ada' }]
+const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status })
+const row = (d: string, o: object = {}) => ({ attendance_date: `${d} 00:00:00`, status: 'checked_out', shift: { name: 'Pagi' },
+  check_in: { check_in_time: `${d} 08:01:00`, status: 'checked_in' }, check_out: { check_out_time: `${d} 17:02:00` }, ...o })
+const NOV = [row('2026-11-03'), row('2026-11-10'), row('2026-11-12', { check_out: null })]
+const log = (d: string, state = 'APPROVED') => ({ date: d, status: 'PRESENT', state, created_at: `${d}T13:05:00`, activity_log: `Aktivitas ${d}`, lesson_learned: 'Belajar token', obstacles: 'Tidak ada' })
+const LOGS = [log('2026-11-12'), log('2026-11-10', 'REJECTED'), log('2026-11-03')]
 
 type Answer = (url: string) => Response | Promise<Response>
 function stub(answer?: Answer) {
   const f = vi.fn(async (url: string) => {
     if (answer) return answer(url)
-    if (url.includes('daily-logs')) return json({ data: url.includes('page=1') ? LOGS : [] })
+    if (url.includes('daily-logs')) return json({ data: url.includes('page=1') ? LOGS : [], total: LOGS.length })
+    if (url.startsWith('https://script.google.com')) return json({ status: 'success', data: { dailyActivities: [
+      { Date: 'Selasa, 3 November 2026', Start: '08:00', End: '17:00', Activities: 'Aktivitas 2026-11-03', 'Status Review': 'Menunggu' }] } })
     return json({ data: url.includes('2026-11') ? NOV : [] })
   })
   vi.stubGlobal('fetch', f)
   return f
 }
 const ui = () => render(<MemoryRouter><SessionProvider><Riwayat /></SessionProvider></MemoryRouter>)
+const grid = () => screen.getByRole('grid', { name: /Kalender November 2026/ })
+const cell = (d: number) => within(grid()).getByRole('gridcell', { name: new RegExp(`^\\w+, ${d} November\\.`) })
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
-  vi.setSystemTime(new Date('2026-11-17T03:00:00Z'))
+  vi.setSystemTime(new Date('2026-11-17T03:00:00Z')) // Selasa 17 November, 10.00 WIB
   saveSession('tok', { full_name: 'Budi' })
   localStorage.setItem('maganghub.token', 'mh')
 })
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); localStorage.clear() })
 
 describe('Riwayat', () => {
-  it('shows the month calendar with colours, ✓ for logs, legend and counts', async () => {
+  it('one state per day: the headline, the cell sentence and the word on problem days', async () => {
     stub(); ui()
-    expect(screen.getByRole('heading', { name: 'November 2026' })).toBeInTheDocument()
-    const cal = await screen.findByRole('list', { name: 'Kalender November 2026' })
-    expect(await within(cal).findByRole('button', { name: '3 November: Shelia Hadir, MagangHub Menunggu review' })).toBeInTheDocument()
-    expect(within(cal).getByRole('button', { name: '9 November: Shelia Tidak ada catatan, MagangHub Belum dikirim' })).toBeInTheDocument()
-    expect(within(cal).getByRole('button', { name: '7 November: Shelia Libur' })).toBeInTheDocument()
-    const sh = within(screen.getByRole('list', { name: 'Keterangan Shelia' }))
-    for (const l of ['Hadir', 'Terlambat', 'Izin/Cuti/Dinas', 'Tidak hadir', 'Tidak ada catatan']) expect(sh.getByText(l)).toBeInTheDocument()
-    const mh = within(screen.getByRole('list', { name: 'Keterangan MagangHub' }))
-    for (const l of ['Disetujui', 'Menunggu review', 'Ditolak', 'Belum dikirim']) expect(mh.getByText(l)).toBeInTheDocument()
-    expect(screen.queryByText('Hari mendatang')).toBeNull()
-    const totals = (name: string) => within(screen.getByRole('group', { name }))
-    expect(totals('Ringkasan Shelia').getByText('1 dari 12 hari kerja')).toBeInTheDocument()
-    expect(totals('Ringkasan MagangHub').getByText('1 dari 12 hari kerja')).toBeInTheDocument()
+    expect(await screen.findByText('1 dari 11 hari kerja lengkap')).toBeInTheDocument()
+    expect(cell(3)).toHaveAccessibleName('Selasa, 3 November. Lengkap. 3 dari 3 tugas.')
+    expect(cell(10)).toHaveTextContent('Log ditolak')
+    expect(cell(12)).toHaveTextContent('Belum check-out')
+    expect(cell(7)).toHaveAccessibleName(/Sabtu, 7 November\. Tidak dihitung\./)
   })
 
-  it('clicking a day shows its session and log; a day without log says so', async () => {
+  it('the calendar is one Tab stop; arrow keys move the selected day', async () => {
     stub(); ui()
-    fireEvent.click(await screen.findByRole('button', { name: /^3 November/ }))
-    const d = screen.getByRole('region', { name: /3 Nov 2026/ })
-    expect(within(d).getByText('Pagi')).toBeInTheDocument()
-    expect(within(d).getByText(/08:01/)).toBeInTheDocument()
-    expect(within(d).getByText(/17:02/)).toBeInTheDocument()
-    expect(within(d).getByText('Fix bug login')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /^9 November/ }))
-    expect(screen.getByText('Belum ada log')).toBeInTheDocument()
+    await screen.findByText('1 dari 11 hari kerja lengkap')
+    const cells = within(grid()).getAllByRole('gridcell').filter((c) => c.tabIndex === 0)
+    expect(cells).toHaveLength(1)
+    expect(cells[0]).toHaveAccessibleName(/17 November/)
+    fireEvent.keyDown(cells[0], { key: 'ArrowLeft' })
+    await waitFor(() => expect(document.activeElement).toBe(cell(16)))
+    fireEvent.keyDown(cell(16), { key: 'ArrowUp' })
+    await waitFor(() => expect(document.activeElement).toBe(cell(9)))
+    expect(screen.getByRole('heading', { level: 2, name: /Senin, 9 November 2026/ })).toBeInTheDocument()
   })
 
-  it('‹ goes to October, › is off on the current month, Bulan ini comes back', async () => {
-    const f = stub(); ui()
-    await screen.findByRole('button', { name: /^3 November/ })
-    expect(screen.getByRole('button', { name: 'Bulan berikutnya' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Bulan ini' })).toBeDisabled()
-    fireEvent.click(screen.getByRole('button', { name: 'Bulan sebelumnya' }))
-    expect(await screen.findByRole('heading', { name: 'Oktober 2026' })).toBeInTheDocument()
-    await waitFor(() => expect(f.mock.calls.some(([u]) => u.includes('month=2026-10'))).toBe(true))
-    fireEvent.click(screen.getByRole('button', { name: 'Bulan ini' }))
-    expect(await screen.findByRole('heading', { name: 'November 2026' })).toBeInTheDocument()
+  it('the day detail: weekday, state, Shelia times as HH.MM, the texts with Salin, the Logbook block', async () => {
+    localStorage.setItem('logbook.auth', JSON.stringify({ email: 'a@b.c', pin: '012345', user: { userId: 'u', nama: 'B', mentorId: 'm' } }))
+    stub(); ui()
+    await screen.findByText(/hari kerja lengkap/)
+    fireEvent.click(cell(3))
+    const detail = screen.getByRole('region', { name: /Detail/ })
+    expect(within(detail).getByRole('heading', { level: 2, name: 'Selasa, 3 November 2026' })).toBeInTheDocument()
+    expect(detail).toHaveTextContent('Lengkap')
+    expect(detail).toHaveTextContent('08.01')
+    expect(detail).toHaveTextContent('17.02')
+    expect(within(detail).getAllByRole('button', { name: /^Salin/ }).length).toBeGreaterThanOrEqual(3)
+    expect(await within(detail).findByText('08.00 sampai 17.00')).toBeInTheDocument()
+    expect(detail).toHaveTextContent('Menunggu')
   })
 
-  it('a late answer for an older month never replaces the newer month', async () => {
+  it('Perlu tindakan: a rejected log offers Salin teks and Buka MagangHub; a missed check-out offers Salin and the HR line', async () => {
+    const writeText = vi.fn(async () => {})
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    stub(); ui()
+    const card = await screen.findByRole('region', { name: /Perlu tindakan/ })
+    expect(within(card).getByText(/Log 10 Nov ditolak/)).toBeInTheDocument()
+    expect(within(card).getByRole('link', { name: 'Buka MagangHub' })).toHaveAttribute('href', 'https://monev.maganghub.kemnaker.go.id/')
+    fireEvent.click(within(within(card).getByText(/Log 10 Nov ditolak/).parentElement!).getByRole('button', { name: 'Salin teks' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Aktivitas 2026-11-10')))
+    expect(within(card).getByText(/Belum check-out 12 Nov/)).toBeInTheDocument()
+    expect(within(card).getByText('Ajukan koreksi lewat aplikasi Shelia atau HR.')).toBeInTheDocument()
+  })
+
+  it('Sorot: a summary item dims the days that do not match', async () => {
+    stub(); ui()
+    await screen.findByText('1 dari 11 hari kerja lengkap')
+    const t = screen.getByRole('button', { name: /Perlu tindakan 2/ })
+    fireEvent.click(t)
+    expect(t).toHaveAttribute('aria-pressed', 'true')
+    expect(cell(10)).not.toHaveAttribute('data-dim')
+    expect(cell(3)).toHaveAttribute('data-dim')
+  })
+
+  it('month change keeps the grid and ignores a late answer', async () => {
     let releaseOct!: () => void
     stub((url) => {
       if (url.includes('daily-logs')) return json({ data: [] })
-      if (url.includes('2026-10')) return new Promise((r) => { releaseOct = () => r(json({ data: [{ attendance_date: '2026-11-03 00:00:00', status: 'absent' }] })) })
+      if (url.includes('2026-10')) return new Promise((r) => { releaseOct = () => r(json({ data: [row('2026-11-03', { status: 'absent' })] })) })
       return json({ data: NOV })
     })
     ui()
-    await screen.findByRole('button', { name: /^3 November: Shelia Hadir/ })
+    await screen.findByText(/hari kerja lengkap/)
     fireEvent.click(screen.getByRole('button', { name: 'Bulan sebelumnya' }))
+    expect(screen.getByRole('grid', { name: /Kalender Oktober 2026/ })).toBeInTheDocument() // the grid stays while loading
     fireEvent.click(screen.getByRole('button', { name: 'Bulan ini' }))
-    expect(await screen.findByRole('button', { name: /^3 November: Shelia Hadir/ })).toBeInTheDocument()
+    await screen.findByText(/hari kerja lengkap/)
     releaseOct()
     await new Promise((r) => setTimeout(r, 20))
-    expect(screen.getByRole('button', { name: /^3 November: Shelia Hadir/ })).toBeInTheDocument()
+    expect(cell(3)).toHaveAccessibleName(/Selasa, 3 November\./)
   })
 
-  it('without Shelia login the logs still show; without MagangHub the colours still show', async () => {
-    localStorage.removeItem('absen.token')
-    stub(); const { unmount } = ui()
-    expect(await screen.findByText('Shelia belum login')).toBeInTheDocument()
-    expect(await screen.findByRole('button', { name: /^3 November: .*MagangHub Menunggu review/ })).toBeInTheDocument()
-    unmount()
-    saveSession('tok', {}); localStorage.removeItem('maganghub.token')
+  it('a failed MagangHub load says so with Coba lagi; its marks are unknown, not missing', async () => {
+    let fail = true
+    stub((url) => (url.includes('daily-logs') ? (fail ? json({}, 500) : json({ data: LOGS, total: 3 })) : json({ data: url.includes('2026-11') ? NOV : [] })))
     ui()
-    expect(await screen.findByText('MagangHub belum terhubung')).toBeInTheDocument()
-    expect(await screen.findByRole('button', { name: '3 November: Shelia Hadir' })).toBeInTheDocument()
+    expect(await screen.findByText(/Log MagangHub tidak dimuat/)).toBeInTheDocument()
+    expect(cell(3)).toHaveAccessibleName(/Lengkap/)
+    fail = false
+    fireEvent.click(screen.getByRole('button', { name: 'Coba lagi' }))
+    expect(await screen.findByText('1 dari 11 hari kerja lengkap')).toBeInTheDocument()
   })
 
-  it('without Shelia data the attendance counts say "–", not 0', async () => {
-    localStorage.removeItem('absen.token')
+  it('not connected: says what to connect, with a link to Hari ini', async () => {
+    localStorage.removeItem('maganghub.token')
     stub(); ui()
-    await screen.findByText('Shelia belum login')
-    expect(within(screen.getByRole('group', { name: 'Ringkasan Shelia' })).getByText('– dari 12 hari kerja')).toBeInTheDocument()
+    expect(await screen.findByText('Hubungkan MagangHub untuk menghitung log.')).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Buka Hari ini' })[0]).toHaveAttribute('href', '/')
   })
 
-  it('the legend lists only what the month shows: Belum absen today, no Hari mendatang in a past month', async () => {
+  it('no dashes in the copy', async () => {
     stub(); ui()
-    const legend = () => within(screen.getByRole('list', { name: 'Keterangan Shelia' }))
-    await screen.findByRole('button', { name: /^3 November/ })
-    expect(legend().getByText('Belum absen')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Bulan sebelumnya' }))
-    await screen.findByRole('list', { name: 'Kalender Oktober 2026' })
-    expect(legend().queryByText('Belum absen')).toBeNull()
-  })
-
-  it('picking a day scrolls its details into view', async () => {
-    const scroll = vi.spyOn(HTMLElement.prototype, "scrollIntoView")
-    stub(); ui()
-    fireEvent.click(await screen.findByRole('button', { name: /^3 November/ }))
-    await waitFor(() => expect(scroll).toHaveBeenCalled())
+    await screen.findByText(/hari kerja lengkap/)
+    expect(document.body.textContent).not.toMatch(/[–—]/)
   })
 })

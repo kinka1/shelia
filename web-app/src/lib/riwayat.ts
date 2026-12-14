@@ -167,7 +167,7 @@ export function riwayatMonth(i: MonthInput) {
     const shelia = (done: boolean): Mark => (i.shelia === 'unknown' ? 'unknown' : leave ? 'excused' : done ? 'done' : 'missing')
     const marks: RDay['marks'] = {
       masuk: shelia(checkedIn),
-      log: i.logs === 'unknown' ? 'unknown' : !log ? 'missing' : log.status === 'REJECTED' ? 'rejected' : 'done',
+      log: i.logs === 'unknown' ? 'unknown' : !log ? 'missing' : log.state === 'REJECTED' || log.status === 'REJECTED' ? 'rejected' : 'done',
       ...(i.lb !== 'none' && { logbook: i.lb === 'unknown' ? 'unknown' : lb ? 'done' : 'missing' }),
       pulang: shelia(checkedOut),
     }
@@ -177,6 +177,7 @@ export function riwayatMonth(i: MonthInput) {
     let kind: DayKind, word: string | undefined
     if (off) { kind = 'off'; word = holiday ? `Libur ${holiday}` : DAY_NAMES[weekday(date)] }
     else if (date > i.today) kind = 'later'
+    else if (!due.length) kind = 'off' // nothing known about this day: not counted either way
     else if (marks.log === 'rejected') { kind = 'tindakan'; word = 'Log ditolak' }
     else if (missedOut) { kind = 'tindakan'; word = 'Belum check-out' }
     else if (due.every((x) => x === 'done')) kind = 'lengkap'

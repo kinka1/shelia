@@ -1,225 +1,320 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { MhStatusPill, fmtDate } from '@/features/maganghub/mhFormat'
+import { toast } from 'sonner'
+import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, CircleDashed, CircleDot, PieChart } from 'lucide-react'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { useSession } from '@/features/session/SessionProvider'
 import { todayWIB } from '@/lib/dailyLog'
-import { BUCKET, MH_BUCKET, bucketOf, fetchMhMonth, fetchSheliaMonth, monthCounts, monthDays, weekday, type Bucket, type MhBucket, type SheliaRow } from '@/lib/riwayat'
+import { getLbAuth, lbMonth } from '@/lib/logbook'
+import { bucketOf, BUCKET, fetchMhMonth, fetchSheliaMonth, KIND_LABEL, riwayatMonth, weekday, type DayKind, type LbRow, type Mark, type RDay, type SheliaRow } from '@/lib/riwayat'
 import type { MhLog, MhStatus } from '@/lib/maganghub'
+import { useMedia } from '@/lib/useMedia'
 import { cn } from '@/lib/utils'
 
+const MH_SITE = 'https://monev.maganghub.kemnaker.go.id/'
 const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
-const WEEKDAYS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
+const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
+const DAYS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu']
+const HEAD = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
+const COLS = 'grid grid-cols-[repeat(5,minmax(0,1fr))_repeat(2,minmax(0,0.6fr))] gap-1 md:grid-cols-[repeat(5,minmax(0,1fr))_repeat(2,minmax(0,0.6fr))_minmax(0,0.9fr)]'
 const monthTitle = (p: string) => `${MONTHS[Number(p.slice(5, 7)) - 1]} ${p.slice(0, 4)}`
-const shift = (p: string, by: number) => {
+const shiftMonth = (p: string, by: number) => {
   const [y, m] = p.split('-').map(Number)
   const d = new Date(Date.UTC(y, m - 1 + by, 1))
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
 }
-const hhmm = (t?: string | null) => (t ? t.slice(11, 16) || '-' : '-')
+const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
+const hm = (t?: string | null) => (t ? (t.slice(11, 16) || '-').replace(':', '.') : '-')
+const short = (date: string) => `${Number(date.slice(8))} ${SHORT[Number(date.slice(5, 7)) - 1]}`
+const longDate = (date: string) => `${DAYS[weekday(date)]}, ${Number(date.slice(8))} ${MONTHS[Number(date.slice(5, 7)) - 1]} ${date.slice(0, 4)}`
 
-// Each day is split in two equal halves: top = Shelia, bottom = MagangHub. Same colour language for
-// both (green good, yellow waiting/late, red problem, grey nothing recorded); written out in full so
-// Tailwind finds them.
-const TOP: Record<Bucket, string> = {
-  hadir: 'bg-success/15 text-success-ink dark:bg-success/20',
-  terlambat: 'bg-warning/20 text-warning-ink dark:bg-warning/25',
-  izin: 'bg-info/15 text-info-ink dark:bg-info/20',
-  cuti: 'bg-info/15 text-info-ink dark:bg-info/20',
-  dinas: 'bg-info/15 text-info-ink dark:bg-info/20',
-  tidak_hadir: 'bg-destructive/15 text-destructive-ink dark:bg-destructive/20',
-  kosong: 'bg-muted text-muted-foreground',
-  belum: 'text-muted-foreground',
-  nanti: 'text-muted-foreground',
-  libur: 'font-normal text-muted-foreground',
+const ICON: Record<DayKind, { icon: typeof CheckCircle2; ink: string }> = {
+  lengkap: { icon: CheckCircle2, ink: 'text-success-ink' },
+  belum: { icon: PieChart, ink: 'text-warning-ink' },
+  tindakan: { icon: AlertTriangle, ink: 'text-destructive-ink' },
+  off: { icon: CircleDashed, ink: 'text-muted-foreground' },
+  today: { icon: CircleDot, ink: 'text-primary-ink' },
+  later: { icon: CircleDashed, ink: 'text-muted-foreground' },
 }
-const BOTTOM: Record<MhBucket, [string, string]> = { // [fill, glyph so it never relies on colour alone]
-  disetujui: ['bg-success/40 text-success-ink dark:bg-success/35', '✓'],
-  menunggu: ['bg-warning/45 text-warning-ink dark:bg-warning/35', '…'],
-  ditolak: ['bg-destructive/35 text-destructive-ink dark:bg-destructive/35', '✕'],
-  belum_kirim: ['bg-muted text-muted-foreground', '–'],
+const MARK: Record<Mark, string> = {
+  done: 'bg-success-ink', rejected: 'bg-destructive-ink', missing: 'bg-border', excused: 'bg-transparent', unknown: 'border border-dashed border-muted-foreground',
 }
-// Izin, Cuti and Dinas share a colour, so the legend names them once.
-const SHELIA_LEGEND: [Bucket, string][] = [['hadir', 'Hadir'], ['terlambat', 'Terlambat'], ['izin', 'Izin/Cuti/Dinas'], ['tidak_hadir', 'Tidak hadir']]
-const SHELIA_IF_SHOWN: Bucket[] = ['kosong', 'belum'] // only when the month has such a day
-const MH_LEGEND: MhBucket[] = ['disetujui', 'menunggu', 'ditolak', 'belum_kirim']
 
-type Data = { period: string; shelia: SheliaRow[] | { error: string } | null; mh: { status: MhStatus; logs: MhLog[]; error?: string } }
+type Lb = LbRow[] | 'none' | { error: string }
+type Data = { period: string; shelia: SheliaRow[] | { error: string } | null; mh: { status: MhStatus; logs: MhLog[]; error?: string }; lb: Lb }
+type SorotKey = 'lengkap' | 'tindakan' | 'log' | 'lb' | 'late'
+const MATCH: Record<SorotKey, (d: RDay) => boolean> = {
+  lengkap: (d) => d.kind === 'lengkap', tindakan: (d) => d.kind === 'tindakan', log: (d) => !!d.log, lb: (d) => !!d.lb, late: (d) => d.late,
+}
 
-const Notice = ({ title, link }: { title: string; link: string }) => (
-  <p className="flex flex-wrap items-center gap-2 text-label">
-    <span className="font-medium">{title}</span>
-    <Link to="/" className="font-medium text-primary-ink underline underline-offset-2">{link}</Link>
-  </p>
-)
+function copy(text: string) {
+  void navigator.clipboard?.writeText(text).then(() => toast('Disalin'), () => toast.error('Tidak bisa menyalin di browser ini'))
+}
+const logText = (l: MhLog) => `Aktivitas:\n${l.activity_log ?? ''}\n\nPembelajaran:\n${l.lesson_learned ?? ''}\n\nKendala:\n${l.obstacles ?? ''}`
+const outText = (d: RDay) => `Saya lupa absen pulang pada ${longDate(d.date)}. Mohon koreksi jam pulang saya.`
 
-/** Shelia attendance and MagangHub logs for one month, as the admin panel's month calendar. */
+/** Riwayat: one state per day, problems first, the day beside the calendar. */
 export default function Riwayat() {
   const { token } = useSession()
   const today = todayWIB()
   const current = today.slice(0, 7)
+  const phone = useMedia('(max-width: 767px)')
   const [period, setPeriod] = useState(current)
   const [data, setData] = useState<Data | null>(null)
+  const [reload, setReload] = useState(0)
   const [picked, setPicked] = useState<string | null>(null)
+  const [sorot, setSorot] = useState<SorotKey | null>(null)
   const seq = useRef(0)
+  const cells = useRef(new Map<string, HTMLElement>())
   const detail = useRef<HTMLElement>(null)
-  // On phones the details sit below the calendar: bring them into view when a day is picked.
-  useEffect(() => { if (picked) detail.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' }) }, [picked])
 
   useEffect(() => {
     const id = ++seq.current
-    setData(null); setPicked(null)
-    void Promise.all([token ? fetchSheliaMonth(period) : Promise.resolve(null), fetchMhMonth(period)]).then(([shelia, mh]) => {
-      if (id === seq.current) setData({ period, shelia, mh }) // an older month's answer is dropped
-    })
-  }, [period, token])
+    const auth = getLbAuth()
+    void Promise.all([
+      token ? fetchSheliaMonth(period) : Promise.resolve(null),
+      fetchMhMonth(period),
+      auth ? lbMonth(auth, period).then((r): Lb => ('error' in r ? { error: r.error } : r.rows)) : Promise.resolve<Lb>('none'),
+    ]).then(([shelia, mh, lb]) => { if (id === seq.current) setData({ period, shelia, mh, lb }) }) // an older month's answer is dropped
+  }, [period, token, reload])
 
   const ready = data?.period === period ? data : null
-  const rows = ready && Array.isArray(ready.shelia) ? ready.shelia : []
-  const days = ready ? monthDays(period, rows, ready.mh.logs, today) : []
-  const counts = monthCounts(days, today)
-  const noShelia = !ready || !Array.isArray(ready.shelia) // counts unknown, not zero
-  const shown = (n: number) => (noShelia ? '–' : n)
-  const mhOk = ready?.mh.status === 'ok'
-  const mhShown = (n: number) => (mhOk ? n : '–')
-  const selected = picked ?? (period === current ? today : `${period}-01`)
-  const day = days.find((d) => d.date === selected)
+  const mhOk = !!ready && ready.mh.status === 'ok' && !ready.mh.error
+  const month = riwayatMonth({
+    period, today,
+    shelia: ready && Array.isArray(ready.shelia) ? ready.shelia : 'unknown',
+    logs: mhOk ? ready!.mh.logs : 'unknown',
+    lb: !ready ? 'unknown' : Array.isArray(ready.lb) ? ready.lb : ready.lb === 'none' ? 'none' : 'unknown',
+  })
+  const selected = picked && picked.startsWith(period) ? picked : period === current ? today : `${period}-01`
+  const day = month.days.find((d) => d.date === selected)
   const title = monthTitle(period)
-  const nameOf = (date: string) => `${Number(date.slice(8))} ${MONTHS[Number(date.slice(5, 7)) - 1]}`
+
+  function pick(date: string, focus = false) {
+    setPicked(date)
+    if (date.slice(0, 7) !== period) setPeriod(date.slice(0, 7))
+    if (focus) requestAnimationFrame(() => cells.current.get(date)?.focus())
+    if (phone) requestAnimationFrame(() => {
+      const r = detail.current?.getBoundingClientRect()
+      if (r && r.top > innerHeight) detail.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
+    })
+  }
+  function onKey(e: KeyboardEvent, date: string) {
+    const w = weekday(date)
+    const to = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7, Home: -w, End: 6 - w } as Record<string, number>)[e.key]
+    if (to === undefined) return
+    e.preventDefault()
+    const next = addDays(date, to)
+    if (next.slice(0, 7) > current) return
+    pick(next, true)
+  }
+
+  // Weeks of the month, Monday first; null pads the first and last week.
+  const weeks: (RDay | null)[][] = []
+  for (const d of month.days) {
+    if (!weeks.length || weekday(d.date) === 0) weeks.push(Array(7).fill(null))
+    weeks[weeks.length - 1][weekday(d.date)] = d
+  }
+  const c = month.counts
+  const summary: [SorotKey, string, string | number | null][] = [
+    ['lengkap', 'Hari lengkap', `${c.lengkap} dari ${c.workDays}`],
+    ['tindakan', 'Perlu tindakan', c.tindakan],
+    ['log', 'Log harian', c.logs],
+    ...(ready?.lb === 'none' ? [] : [['lb', 'Logbook', c.lb] as [SorotKey, string, number | null]]),
+    ['late', 'Terlambat', c.late],
+  ]
+  const retry = <Button variant="link" className="h-auto p-0" onClick={() => setReload((n) => n + 1)}>Coba lagi</Button>
+  const toToday = <Link to="/" className="font-medium text-primary-ink underline underline-offset-2">Buka Hari ini</Link>
 
   return (
-    <div className="space-y-4">
-      <div>
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h1 className="text-xl font-semibold tracking-[-0.02em]">Riwayat</h1>
-        <p className="mt-0.5 text-label text-muted-foreground">Absensi Shelia dan log MagangHub per hari.</p>
+        <span className="flex-1" />
+        <Button variant="outline" size="icon" className="max-md:size-11" aria-label="Bulan sebelumnya" onClick={() => setPeriod(shiftMonth(period, -1))}><ChevronLeft aria-hidden /></Button>
+        <span className="min-w-36 text-center text-base font-semibold" aria-live="polite">{title}</span>
+        <Button variant="outline" size="icon" className="max-md:size-11" aria-label="Bulan berikutnya" disabled={period >= current} onClick={() => setPeriod(shiftMonth(period, 1))}><ChevronRight aria-hidden /></Button>
+        <Button variant="outline" disabled={period === current} onClick={() => setPeriod(current)}>Bulan ini</Button>
       </div>
-      <section aria-labelledby="riwayat-month" className="rounded-xl border bg-card p-4">
-        <div className="mb-4 flex flex-wrap items-center gap-2">
-          <h2 id="riwayat-month" className="text-base font-semibold">{title}</h2>
-          <span className="flex-1" />
-          <Button variant="outline" size="icon" className="size-8" aria-label="Bulan sebelumnya" onClick={() => setPeriod(shift(period, -1))}>
-            <ChevronLeft aria-hidden />
-          </Button>
-          <Button variant="outline" size="icon" className="size-8" aria-label="Bulan berikutnya" disabled={period >= current} onClick={() => setPeriod(shift(period, 1))}>
-            <ChevronRight aria-hidden />
-          </Button>
-          <Button variant="outline" size="sm" disabled={period === current} onClick={() => setPeriod(current)}>Bulan ini</Button>
+
+      <p className="text-base font-semibold">{ready ? `${c.lengkap} dari ${c.workDays} hari kerja lengkap` : `Memuat ${title}…`}</p>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Sorot hari">
+        {summary.map(([k, label, v]) => (
+          <button key={k} type="button" aria-pressed={sorot === k} disabled={!ready || v === null}
+            onClick={() => setSorot(sorot === k ? null : k)}
+            className={cn('flex items-baseline gap-2 rounded-md border bg-card px-3 py-2 text-sm transition-colors duration-fade hover:bg-muted disabled:opacity-45',
+              sorot === k && 'border-primary bg-primary/5')}>
+            <span className="text-muted-foreground">{label}</span>
+            <span className={cn('font-semibold tabular-nums', k === 'tindakan' && typeof v === 'number' && v > 0 && 'text-destructive-ink')}>{v ?? '?'}</span>
+          </button>
+        ))}
+      </div>
+
+      {ready && (
+        <div className="flex flex-col gap-1 text-label">
+          {!token && <p>Hubungkan Shelia untuk menghitung absen. {toToday}</p>}
+          {ready.shelia && 'error' in ready.shelia && <p className="text-destructive-ink">Absen Shelia tidak dimuat. {ready.shelia.error} {retry}</p>}
+          {ready.mh.status === 'none' && <p>Hubungkan MagangHub untuk menghitung log. {toToday}</p>}
+          {ready.mh.status === 'expired' && <p>Token MagangHub kedaluwarsa. {toToday}</p>}
+          {ready.mh.status === 'ok' && ready.mh.error && <p className="text-destructive-ink">Log MagangHub tidak dimuat. {ready.mh.error} {retry}</p>}
+          {typeof ready.lb === 'object' && 'error' in ready.lb && <p className="text-destructive-ink">Logbook tidak dimuat. {retry}</p>}
         </div>
+      )}
 
-        {ready && (
-          <div className="mb-3 space-y-1">
-            {!token && <Notice title="Shelia belum login" link="Login di halaman Absen" />}
-            {ready.shelia && 'error' in ready.shelia && <p role="alert" className="text-label text-destructive-ink">Shelia: {ready.shelia.error}</p>}
-            {ready.mh.status === 'none' && <Notice title="MagangHub belum terhubung" link="Hubungkan di halaman Absen" />}
-            {ready.mh.status === 'expired' && <Notice title="Token MagangHub kedaluwarsa" link="Perbarui di halaman Absen" />}
-            {ready.mh.error && <p role="alert" className="text-label text-destructive-ink">MagangHub: {ready.mh.error}</p>}
-          </div>
-        )}
-
-        {!ready ? (
-          <p className="py-16 text-center text-label text-muted-foreground" aria-busy="true">Memuat {title}…</p>
-        ) : (
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-            <div className="w-full min-w-0 space-y-3 lg:max-w-md lg:shrink-0">
-              <div aria-hidden className="grid grid-cols-7 gap-1">
-                {WEEKDAYS.map((w) => <span key={w} className="text-center text-xs font-medium text-muted-foreground">{w}</span>)}
-              </div>
-              <ul aria-label={`Kalender ${title}`} className="grid grid-cols-7 gap-1">
-                {days.map((d) => {
-                  const mh = mhOk ? d.mh : null
-                  const parts = [!noShelia && `Shelia ${BUCKET[d.bucket].label}`, mh && `MagangHub ${MH_BUCKET[mh]}`].filter(Boolean)
-                  const name = `${nameOf(d.date)}${parts.length ? `: ${parts.join(', ')}` : ''}`
-                  return (
-                    <li key={d.date} style={{ gridColumnStart: weekday(d.date) + 1 }}>
-                      <button type="button" aria-label={name} title={name} aria-pressed={d.date === selected}
-                        aria-current={d.date === today ? 'date' : undefined} onClick={() => setPicked(d.date)}
-                        className={cn('flex aspect-square w-full flex-col overflow-hidden rounded-md border border-border text-sm font-semibold tabular-nums',
-                          d.date === today && 'ring-2 ring-foreground ring-offset-1 ring-offset-card',
-                          d.date === selected && 'outline outline-2 outline-offset-2 outline-primary')}>
-                        <span aria-hidden className={cn('flex flex-1 items-center justify-center', !noShelia && TOP[d.bucket])}>{Number(d.date.slice(8))}</span>
-                        <span aria-hidden className={cn('flex flex-1 items-center justify-center text-xs', mh && BOTTOM[mh][0])}>{mh && BOTTOM[mh][1]}</span>
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
-              <div className="space-y-1.5 pt-1 text-xs text-muted-foreground">
-                <ul aria-label="Keterangan Shelia" className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <li className="w-32 shrink-0 whitespace-nowrap font-semibold text-foreground">Shelia (atas)</li>
-                  {[...SHELIA_LEGEND, ...SHELIA_IF_SHOWN.filter((b) => days.some((d) => d.bucket === b)).map((b) => [b, BUCKET[b].label] as [Bucket, string])].map(([b, label]) => (
-                    <li key={b} className="flex items-center gap-1.5">
-                      <span aria-hidden className={cn('size-4 rounded-sm border border-border', TOP[b])} />{label}
-                    </li>
-                  ))}
-                </ul>
-                <ul aria-label="Keterangan MagangHub" className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <li className="w-32 shrink-0 whitespace-nowrap font-semibold text-foreground">MagangHub (bawah)</li>
-                  {MH_LEGEND.map((b) => (
-                    <li key={b} className="flex items-center gap-1.5">
-                      <span aria-hidden className={cn('flex size-4 items-center justify-center rounded-sm border border-border text-xs font-semibold', BOTTOM[b][0])}>{BOTTOM[b][1]}</span>{MH_BUCKET[b]}
-                    </li>
-                  ))}
-                </ul>
-              </div>
+      {ready && month.actions.length > 0 && (
+        <section aria-label="Perlu tindakan" className="flex flex-col gap-2 rounded-lg border bg-card p-4">
+          <h2 className="text-sm font-semibold">Perlu tindakan ({month.actions.length})</h2>
+          {month.actions.map((d) => (
+            <div key={d.date} className="flex flex-wrap items-center gap-2 border-t pt-2 text-sm first-of-type:border-0 first-of-type:pt-0">
+              <AlertTriangle className="size-4 text-destructive-ink" aria-hidden />
+              <button type="button" className="font-medium underline-offset-2 hover:underline" onClick={() => pick(d.date)}>
+                {d.missedOut ? `Belum check-out ${short(d.date)}` : `Log ${short(d.date)} ditolak`}
+              </button>
+              <span className="flex-1" />
+              {d.missedOut ? (<>
+                <span className="text-label text-muted-foreground">Ajukan koreksi lewat aplikasi Shelia atau HR.</span>
+                <Button size="sm" variant="outline" onClick={() => copy(outText(d))}>Salin teks</Button>
+              </>) : (<>
+                <Button size="sm" variant="outline" onClick={() => d.log && copy(logText(d.log))}>Salin teks</Button>
+                <a href={MH_SITE} target="_blank" rel="noopener noreferrer" className={buttonVariants({ size: 'sm', variant: 'outline' })}>Buka MagangHub</a>
+              </>)}
             </div>
-
-            <div className="grid grid-cols-2 gap-4 lg:min-w-0 lg:flex-1 lg:border-l lg:pl-4">
-              {([
-                ['Ringkasan Shelia', 'Shelia', 'Hadir', shown(counts.hadir), [['Terlambat', shown(counts.terlambat), 'text-warning-ink'], ['Tidak hadir', shown(counts.tidakHadir), 'text-destructive-ink']]],
-                ['Ringkasan MagangHub', 'MagangHub', 'Terkirim', mhShown(counts.logs), [['Disetujui', mhShown(counts.disetujui), 'text-success-ink'], ['Ditolak', mhShown(counts.ditolak), 'text-destructive-ink']]],
-              ] as const).map(([group, head, main, n, rest]) => (
-                <div key={group} role="group" aria-label={group} className="flex min-w-0 flex-col gap-3">
-                  <h3 className="text-xs font-semibold">{head}</h3>
-                  <dl className="flex flex-col gap-3">
-                  <div>
-                    <dt className="text-xs font-medium text-muted-foreground">{main}</dt>
-                    <dd className="text-base font-semibold tabular-nums">{n} dari {head === 'MagangHub' ? counts.logDays : counts.workDays} hari kerja</dd>
-                  </div>
-                  {rest.map(([label, v, ink]) => (
-                    <div key={label} className="flex items-baseline justify-between gap-3 border-t pt-3">
-                      <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-                      <dd className={cn('text-base font-semibold tabular-nums', typeof v === 'number' && v > 0 ? ink : 'text-foreground')}>{v}</dd>
-                    </div>
-                  ))}
-                  </dl>
-                </div>
-              ))}
-              <p className="col-span-2 border-t pt-3 text-xs text-muted-foreground">Hari kerja Senin–Jumat sampai hari ini.</p>
-            </div>
-          </div>
-        )}
-      </section>
-
-      {day && (
-        <section ref={detail} aria-label={`Detail ${fmtDate(day.date)}`} className="rounded-xl border bg-card p-4">
-          <h2 className="mb-3 text-base font-semibold">{fmtDate(day.date)} · {BUCKET[day.bucket].label}</h2>
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-2">
-              <h3 className="text-xs font-semibold text-muted-foreground">Shelia</h3>
-              {day.sessions.length ? day.sessions.map((s, i) => (
-                <dl key={i} className="grid grid-cols-[88px_1fr] gap-y-1 text-label">
-                  <dt className="text-muted-foreground">Shift</dt><dd>{s.shift?.name || '-'}</dd>
-                  <dt className="text-muted-foreground">Masuk</dt><dd className="tabular-nums">{hhmm(s.check_in?.check_in_time)}</dd>
-                  <dt className="text-muted-foreground">Pulang</dt><dd className="tabular-nums">{hhmm(s.check_out?.check_out_time)}</dd>
-                  <dt className="text-muted-foreground">Status</dt><dd>{BUCKET[bucketOf(s.status, s.check_in?.status)].label}</dd>
-                </dl>
-              )) : <p className="text-label text-muted-foreground">Tidak ada sesi.</p>}
-            </div>
-            <div className="space-y-2">
-              <h3 className="text-xs font-semibold text-muted-foreground">MagangHub</h3>
-              {day.log ? (
-                <dl className="space-y-2 text-label">
-                  <div><dt className="sr-only">Status</dt><dd><MhStatusPill status={day.log.status} /></dd></div>
-                  {([['Aktivitas', day.log.activity_log], ['Pembelajaran', day.log.lesson_learned], ['Kendala', day.log.obstacles]] as const).map(([k, v]) => (
-                    <div key={k}><dt className="text-xs font-medium text-muted-foreground">{k}</dt><dd className="whitespace-pre-line break-words">{v || '-'}</dd></div>
-                  ))}
-                </dl>
-              ) : <p className="text-label text-muted-foreground">Belum ada log</p>}
-            </div>
-          </div>
+          ))}
         </section>
       )}
+
+      <div className="grid items-start gap-5 lg:grid-cols-[1fr_minmax(320px,400px)]">
+        <section aria-label="Kalender" className="relative flex flex-col gap-3 rounded-lg border bg-card p-3">
+          {!ready && <div className="absolute inset-x-0 top-0 h-0.5 overflow-hidden rounded-t-lg" aria-hidden><div className="h-full w-1/3 bg-primary animate-progress-sweep" /></div>}
+          <div role="grid" aria-label={`Kalender ${title}`} className="flex flex-col gap-1 [view-transition-name:cal]">
+            <div role="row" className={COLS}>
+              {HEAD.map((h) => <span key={h} role="columnheader" className="text-center text-xs font-medium text-muted-foreground">{h}</span>)}
+              {!phone && <span role="columnheader" className="text-center text-xs font-medium text-muted-foreground">Pekan</span>}
+            </div>
+            {weeks.map((w, i) => {
+              const counted = w.filter((d): d is RDay => !!d && d.kind !== 'off' && d.kind !== 'later' && (d.date < today || d.kind === 'lengkap'))
+              const full = counted.filter((d) => d.kind === 'lengkap').length
+              return (
+                <div key={i} role="row" className={COLS}>
+                  {w.map((d, j) => !d ? <span key={j} role="presentation" /> : (
+                    <DayCell key={d.date} d={d} loading={!ready} selected={d.date === selected} today={d.date === today} phone={phone}
+                      dim={!!sorot && !MATCH[sorot](d)} refFn={(el) => { if (el) cells.current.set(d.date, el); else cells.current.delete(d.date) }}
+                      onPick={() => pick(d.date)} onKey={(e) => onKey(e, d.date)} />
+                  ))}
+                  {!phone && (
+                    <span role="rowheader" aria-label={`Pekan: ${full} dari ${counted.length} lengkap`} className="flex items-center justify-center text-center text-xs text-muted-foreground">
+                      {ready && counted.length ? `${full} dari ${counted.length}` : ''}
+                    </span>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+          <Legend lb={ready?.lb !== 'none'} phone={phone} />
+        </section>
+
+        <section ref={detail} aria-label={`Detail ${day ? longDate(day.date) : ''}`} className="flex flex-col gap-4 rounded-lg border bg-card p-4 lg:sticky lg:top-20">
+          {day && <DayDetail d={day} ready={!!ready} lbOn={ready?.lb !== 'none'} onMove={(n) => pick(addDays(day.date, n))} canNext={addDays(day.date, 1) <= today} />}
+        </section>
+      </div>
     </div>
   )
+}
+
+function DayCell({ d, loading, selected, today, phone, dim, refFn, onPick, onKey }: {
+  d: RDay; loading: boolean; selected: boolean; today: boolean; phone: boolean; dim: boolean
+  refFn: (el: HTMLElement | null) => void; onPick: () => void; onKey: (e: KeyboardEvent) => void
+}) {
+  const I = ICON[d.kind]
+  const marks = Object.entries(d.marks) as [string, Mark][]
+  return (
+    <button ref={refFn} type="button" role="gridcell" aria-label={d.name} aria-selected={selected} aria-current={today ? 'date' : undefined}
+      tabIndex={selected ? 0 : -1} onClick={onPick} onKeyDown={onKey} {...(dim && { 'data-dim': '' })}
+      className={cn('flex min-h-[52px] flex-col gap-1 rounded-md border p-1 text-left transition-opacity duration-fade md:min-h-[76px] md:p-2',
+        today && 'ring-2 ring-inset ring-primary', dim && 'opacity-35', d.kind === 'off' && 'bg-muted')}>
+      <span className="flex items-center justify-between">
+        <span className={cn('grid size-6 place-items-center rounded-full text-xs font-semibold tabular-nums transition-colors duration-fade', selected && 'bg-primary text-primary-foreground')}>{Number(d.date.slice(8))}</span>
+        {!loading && <I.icon className={cn('size-3.5', I.ink)} aria-hidden />}
+      </span>
+      {!phone && !loading && d.word && <span className="truncate text-xs text-muted-foreground">{d.word}</span>}
+      <span className="mt-auto flex gap-0.5" aria-hidden>
+        {marks.map(([k, m]) => <span key={k} className={cn('h-1 flex-1 rounded-full', loading ? 'animate-pulse bg-muted' : d.kind === 'later' ? 'bg-border' : MARK[m])} />)}
+      </span>
+    </button>
+  )
+}
+
+function Legend({ lb, phone }: { lb: boolean; phone: boolean }) {
+  const body = (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+      {(['lengkap', 'belum', 'tindakan', 'off'] as const).map((k) => { const I = ICON[k]; return <span key={k} className="flex items-center gap-1"><I.icon className={cn('size-3.5', I.ink)} aria-hidden />{KIND_LABEL[k]}</span> })}
+      <span>Garis: Masuk, Log harian{lb ? ', Logbook' : ''}, Pulang</span>
+    </div>
+  )
+  return phone ? <details><summary className="cursor-pointer text-xs font-medium">Arti tanda</summary><div className="pt-2">{body}</div></details> : body
+}
+
+const Line = ({ k, v }: { k: string; v: ReactNode }) => <><dt className="text-muted-foreground">{k}</dt><dd>{v}</dd></>
+
+function DayDetail({ d, ready, lbOn, onMove, canNext }: { d: RDay; ready: boolean; lbOn: boolean; onMove: (n: number) => void; canNext: boolean }) {
+  const due = Object.values(d.marks).filter((m) => m !== 'unknown' && m !== 'excused')
+  const I = ICON[d.kind]
+  return (<>
+    <div className="flex items-start gap-2">
+      <div className="flex-1">
+        <h2 className="text-base font-semibold">{longDate(d.date)}</h2>
+        {ready && <p className={cn('flex items-center gap-1 text-sm', I.ink)}><I.icon className="size-4" aria-hidden />{KIND_LABEL[d.kind]}{d.kind !== 'off' && d.kind !== 'later' ? ` · ${due.filter((m) => m === 'done').length} dari ${due.length} tugas` : ''}</p>}
+      </div>
+      <Button variant="ghost" size="icon" aria-label="Hari sebelumnya" onClick={() => onMove(-1)}><ChevronLeft aria-hidden /></Button>
+      <Button variant="ghost" size="icon" aria-label="Hari berikutnya" disabled={!canNext} onClick={() => onMove(1)}><ChevronRight aria-hidden /></Button>
+    </div>
+    <div className="flex flex-col gap-2">
+      <h3 className="text-xs font-semibold text-muted-foreground">Absen · Shelia</h3>
+      {d.sessions.length ? d.sessions.map((s, i) => (
+        <dl key={i} className="grid grid-cols-[96px_1fr] gap-y-1 text-label">
+          <Line k="Shift" v={s.shift?.name || '-'} />
+          <Line k="Masuk" v={<>{hm(s.check_in?.check_in_time)}{bucketOf(s.status, s.check_in?.status) === 'terlambat' && <span className="ml-2 text-warning-ink">Terlambat</span>}</>} />
+          <Line k="Pulang" v={hm(s.check_out?.check_out_time)} />
+          <Line k="Status" v={BUCKET[bucketOf(s.status, s.check_in?.status)].label} />
+        </dl>
+      )) : <p className="text-label text-muted-foreground">Tidak ada sesi.</p>}
+      {d.missedOut && (
+        <div className="flex flex-wrap items-center gap-2 rounded-md bg-destructive/10 px-3 py-2 text-label text-destructive-ink">
+          <span className="flex-1">Belum check-out. Ajukan koreksi lewat aplikasi Shelia atau HR.</span>
+          <Button size="sm" variant="outline" onClick={() => copy(outText(d))}>Salin teks</Button>
+        </div>
+      )}
+    </div>
+    <div className="flex flex-col gap-2">
+      <h3 className="text-xs font-semibold text-muted-foreground">Log harian · MagangHub</h3>
+      {d.log ? (<>
+        <p className="text-label">{d.marks.log === 'rejected' ? <span className="text-destructive-ink">Ditolak</span> : d.log.state === 'APPROVED' || d.log.status === 'APPROVED' ? 'Disetujui' : 'Menunggu review'}{d.log.created_at ? ` · Terkirim ${hm(d.log.created_at.replace('T', ' '))}` : ''}</p>
+        {([['Aktivitas', d.log.activity_log], ['Pembelajaran', d.log.lesson_learned], ['Kendala', d.log.obstacles]] as const).map(([k, v]) => (
+          <div key={k} className="flex flex-col gap-1">
+            <div className="flex items-center justify-between"><span className="text-xs font-medium text-muted-foreground">{k}</span>
+              <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" aria-label={`Salin ${k}`} onClick={() => copy(v ?? '')}>Salin</Button></div>
+            <p className="line-clamp-3 whitespace-pre-line break-words text-label">{v || '-'}</p>
+          </div>
+        ))}
+        {d.marks.log === 'rejected' && (
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" onClick={() => copy(logText(d.log!))}>Salin semua</Button>
+            <a href={MH_SITE} target="_blank" rel="noopener noreferrer" className={buttonVariants({ size: 'sm', variant: 'outline' })}>Buka MagangHub</a>
+          </div>
+        )}
+      </>) : <p className="text-label text-muted-foreground">{d.kind === 'today' ? <>Belum ada log. <Link to="/" className="font-medium text-primary-ink underline underline-offset-2">Isi di Hari ini</Link></> : 'Tidak ada log.'}</p>}
+    </div>
+    {lbOn && (
+      <div className="flex flex-col gap-2">
+        <h3 className="text-xs font-semibold text-muted-foreground">Logbook</h3>
+        {d.lb ? (
+          <dl className="grid grid-cols-[96px_1fr] gap-y-1 text-label">
+            <Line k="Review" v={d.lb.review || '-'} />
+            <Line k="Jam" v={`${d.lb.start} sampai ${d.lb.end}`} />
+            {d.log && d.lb.activities.trim() === (d.log.activity_log ?? '').trim() && <Line k="Isi" v="Sama dengan log harian" />}
+          </dl>
+        ) : <p className="text-label text-muted-foreground">Tidak ada baris Logbook.</p>}
+      </div>
+    )}
+  </>)
 }
