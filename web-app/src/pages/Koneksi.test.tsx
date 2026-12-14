@@ -96,6 +96,18 @@ describe('Koneksi', () => {
     for (const k of ['maganghub.token', 'logbook.auth', 'generate.settings', 'setup.state']) expect(localStorage.getItem(k)).toBeNull()
   })
 
+  it('the tab title names the page, and rows that do not apply on this device show no health pill', async () => {
+    const real = window.matchMedia
+    window.matchMedia = ((q: string) => ({ matches: q === '(max-width: 767px)', addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+    try {
+      ui()
+      await screen.findByRole('heading', { level: 1, name: 'Koneksi' })
+      expect(document.title).toBe('Koneksi · Phoenix')
+      expect(rowOf('Ekstensi Chrome')).toHaveTextContent('Di laptop')
+      expect(rowOf('Ekstensi Chrome')).not.toHaveTextContent('Belum diatur')
+    } finally { window.matchMedia = real }
+  })
+
   it('says where things are stored', async () => {
     ui()
     expect(await screen.findByRole('heading', { name: 'Disimpan di mana?' })).toBeInTheDocument()

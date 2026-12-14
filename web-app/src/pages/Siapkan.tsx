@@ -36,7 +36,9 @@ function StepList({ steps, current, at, onPick }: { steps: Step[]; current: Step
   return (
     <ol aria-label="Langkah siapkan" className="flex flex-col gap-1">
       {steps.map((s) => {
-        const l = s.health === 'action' ? { icon: AlertCircle, chip: 'bg-warning/15', ink: 'text-warning-ink' } : LOOK[s.state]
+        // Only the extension and MagangHub are 'Di laptop'; a Telegram row without a channel is simply not there yet.
+        const l = s.health === 'action' ? { icon: AlertCircle, chip: 'bg-warning/15', ink: 'text-warning-ink' }
+          : s.state === 'na' && s.key === 'telegram' ? LOOK.skipped : LOOK[s.state]
         const proof = s.state === 'done' && at[s.key] ? `${hm(at[s.key]!)} · ${s.detail}` : s.detail
         return (
           <li key={s.key}>

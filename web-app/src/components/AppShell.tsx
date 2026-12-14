@@ -117,7 +117,7 @@ function Shell({ children }: { children: ReactNode }) {
   // "Siapkan Phoenix" stays in the rail while a setup step is neither done nor skipped.
   const left = setup.requiredLeft + setup.optionalLeft
   const items = [...(left ? [{ to: '/siapkan', label: 'Siapkan Phoenix', icon: ListChecks, count: left }] : []), ...ITEMS.filter((i) => superadmin || !i.admin)]
-  const page = items.find((i) => i.to === pathname)?.label ?? 'Phoenix'
+  const page = items.find((i) => i.to === pathname)?.label ?? { '/siapkan': 'Siapkan Phoenix', '/koneksi': 'Koneksi' }[pathname] ?? 'Phoenix'
 
   useEffect(() => { document.title = `${open ? `(${open}) ` : ''}${page} · Phoenix` }, [open, page])
   // A route change starts at the top with focus on the new page's h1; the first load leaves focus alone.

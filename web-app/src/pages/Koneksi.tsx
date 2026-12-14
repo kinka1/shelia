@@ -104,14 +104,16 @@ export default function Koneksi() {
             const m = putuskan[s.key]
             return (
               <li key={s.key} id={`conn-${s.key}`} data-conn className="flex flex-wrap items-center gap-3 px-4 py-3">
-                <div className="min-w-0 flex-1">
+                <div className="min-w-[14rem] flex-1">
                   <h2 className="text-sm font-semibold">{s.label}</h2>
                   <p className="text-label text-muted-foreground">{PURPOSE[s.key]}</p>
                   <p className="text-label">{s.detail}</p>
                 </div>
-                <span className={cn('flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold transition-colors duration-state', p.tint, p.ink)}>
-                  <p.icon className="size-3.5" aria-hidden />{p.label}
-                </span>
+                {s.state !== 'na' && (
+                  <span className={cn('flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold transition-colors duration-state', p.tint, p.ink)}>
+                    <p.icon className="size-3.5" aria-hidden />{p.label}
+                  </span>
+                )}
                 {s.health !== 'ok' && s.state !== 'na' && s.state !== 'skipped' && fix[s.key]}
                 {m && (s.state === 'done' || s.key === 'mh' && s.health === 'action') && (
                   <DropdownMenu>
