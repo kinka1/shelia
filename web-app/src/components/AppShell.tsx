@@ -1,86 +1,74 @@
-import { useState, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { Menu } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
+import { CalendarCheck, CalendarDays, ScrollText, UserCog, type LucideIcon } from 'lucide-react'
 import { Toaster } from '@/components/ui/sonner'
 import ThemeToggle from '@/components/ThemeToggle'
 import { AccountMenu } from '@/components/AccountMenu'
 import { useSession } from '@/features/session/SessionProvider'
 import { TelegramFooter } from '@/features/remind/TelegramFooter'
 import { useRemindMe } from '@/features/remind/useRemindMe'
+import { DayProvider, useDayOpen } from '@/features/today/dayContext'
+import { useNow } from '@/features/today/useNow'
 import { canTransition } from '@/lib/theme'
+import { wib } from '@/lib/time'
+import { useMedia } from '@/lib/useMedia'
 import { cn } from '@/lib/utils'
 
-const SECTIONS = [
-  { title: 'Absensi', items: [{ to: '/', label: 'Absen', crumb: 'Absen' }] },
-  {
-    title: 'Riwayat',
-    items: [
-      { to: '/riwayat', label: 'Riwayat', crumb: 'Riwayat' },
-    ],
-  },
-  {
-    title: 'Alat',
-    items: [
-      { to: '/log-api', label: 'Log API', crumb: 'Log API' },
-      { to: '/ubah-absen', label: 'Ubah Absen', crumb: 'Ubah Absen', admin: true },
-    ],
-  },
+type Item = { to: string; label: string; icon: LucideIcon; admin?: true }
+const ITEMS: Item[] = [
+  { to: '/', label: 'Hari ini', icon: CalendarCheck },
+  { to: '/riwayat', label: 'Riwayat', icon: CalendarDays },
+  { to: '/log-api', label: 'Log API', icon: ScrollText },
+  { to: '/ubah-absen', label: 'Ubah Absen', icon: UserCog, admin: true },
 ]
+const PHONE = '(max-width: 767px)'
 
-const today = () =>
-  new Intl.DateTimeFormat('id-ID', {
-    timeZone: 'Asia/Jakarta',
-    weekday: 'long',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  }).format(new Date())
+function Badge({ n }: { n: number | null }) {
+  if (!n) return null
+  return (
+    <span aria-label={`${n} tugas terbuka`}
+      className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground animate-in zoom-in-95 duration-state">
+      {n}
+    </span>
+  )
+}
 
-function Rail({ onNavigate, invite, admin }: { onNavigate?: () => void; invite?: string | null; admin: boolean }) {
+/** A 200 ms cross-fade between pages (index.css). BrowserRouter ignores NavLink's viewTransition prop, so the
+ *  links start the transition themselves. Modified clicks open a tab: that stays the browser's job. */
+function useGo() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  // A 200 ms cross-fade between pages (index.css). BrowserRouter ignores NavLink's viewTransition prop, so the
-  // rail starts the transition itself. Modified clicks open a tab: that stays the browser's job.
-  const go = (e: MouseEvent<HTMLAnchorElement>, to: string) => {
-    onNavigate?.()
+  return (e: MouseEvent<HTMLAnchorElement>, to: string) => {
     // The current page: NavLink replaces the entry itself, so Back still needs one press.
     if (to === pathname || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !canTransition()) return
     e.preventDefault()
     document.startViewTransition(() => flushSync(() => navigate(to)))
   }
+}
+
+function Rail({ items, invite, open }: { items: Item[]; invite?: string | null; open: number | null }) {
+  const go = useGo()
   return (
     <nav aria-label="Menu utama" className="flex h-full flex-col bg-sidebar px-3 py-4 text-sidebar-foreground [&_:focus-visible]:outline-inverse-link">
       <div className="flex items-center gap-3 px-2 pb-4 pt-1 text-base font-bold text-white">
         <img src="/phoenix.svg" alt="" className="size-10" />
         Phoenix
       </div>
-      {SECTIONS.map((s) => (
-        <div key={s.title}>
-          <div className="px-3 pb-1.5 pt-4 text-xs uppercase tracking-[0.08em]">{s.title}</div>
-          {s.items.filter((i) => admin || !('admin' in i)).map((i) => (
-            <NavLink
-              key={i.to}
-              to={i.to}
-              end
-              onClick={(e) => go(e, i.to)}
-              className={({ isActive }) =>
-                cn(
-                  'group flex h-10 items-center gap-3 rounded-[8px] px-3 text-sm transition-colors hover:bg-sidebar-accent hover:text-white',
-                  isActive && 'bg-sidebar-accent font-semibold text-white',
-                )
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <span className={cn('size-2 rounded-full bg-sidebar-foreground/50', isActive && 'bg-sidebar-active')} />
-                  {i.label}
-                </>
-              )}
-            </NavLink>
-          ))}
+      {items.map((i, n) => (
+        <div key={i.to}>
+          {i.admin && items[n - 1] && !items[n - 1].admin && <div className="px-3 pb-1 pt-4 text-xs">Admin</div>}
+          <NavLink to={i.to} end onClick={(e) => go(e, i.to)}
+            className={({ isActive }) => cn(
+              'flex h-10 items-center gap-3 rounded-md px-3 text-sm transition-colors duration-fade hover:bg-sidebar-accent hover:text-white',
+              isActive && 'bg-sidebar-accent font-semibold text-white',
+            )}>
+            {({ isActive }) => (<>
+              <span className={cn('size-2 rounded-full bg-sidebar-foreground/50 transition-colors duration-fade', isActive && 'bg-sidebar-active')} />
+              <span className="flex-1">{i.label}</span>
+              {i.to === '/' && <Badge n={open} />}
+            </>)}
+          </NavLink>
         </div>
       ))}
       {invite && <TelegramFooter invite={invite} />}
@@ -88,45 +76,76 @@ function Rail({ onNavigate, invite, admin }: { onNavigate?: () => void; invite?:
   )
 }
 
-export default function AppShell({ children }: { children: ReactNode }) {
-  const [open, setOpen] = useState(false)
+function BottomBar({ items, open }: { items: Item[]; open: number | null }) {
+  const go = useGo()
+  return (
+    <nav aria-label="Menu utama"
+      className="fixed inset-x-0 bottom-0 z-20 flex bg-sidebar pb-[env(safe-area-inset-bottom)] text-sidebar-foreground [&_:focus-visible]:outline-inverse-link">
+      {items.map((i) => (
+        <NavLink key={i.to} to={i.to} end onClick={(e) => go(e, i.to)}
+          className={({ isActive }) => cn('flex h-16 flex-1 flex-col items-center justify-center gap-1 text-xs', isActive && 'font-semibold text-white')}>
+          {({ isActive }) => (<>
+            <span className={cn('relative grid h-8 w-14 place-items-center rounded-full transition-colors duration-state', isActive && 'bg-sidebar-accent')}>
+              <i.icon className={cn('size-5', isActive && 'text-sidebar-active')} aria-hidden />
+              {i.to === '/' && <span className="absolute -right-1 -top-1"><Badge n={open} /></span>}
+            </span>
+            {i.label}
+          </>)}
+        </NavLink>
+      ))}
+    </nav>
+  )
+}
+
+function Shell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
   const { superadmin } = useSession()
   const remind = useRemindMe()
-  const me = remind.me
-  const section = SECTIONS.find((s) => s.items.some((i) => i.to === pathname))
-  const item = section?.items.find((i) => i.to === pathname)
+  const open = useDayOpen()
+  const phone = useMedia(PHONE)
+  const now = useNow(30_000)
+  const items = ITEMS.filter((i) => superadmin || !i.admin)
+  const page = ITEMS.find((i) => i.to === pathname)?.label ?? 'Phoenix'
+
+  useEffect(() => { document.title = `${open ? `(${open}) ` : ''}${page} · Phoenix` }, [open, page])
+  // A route change starts at the top with focus on the new page's h1; the first load leaves focus alone.
+  const first = useRef(true)
+  useEffect(() => {
+    if (first.current) { first.current = false; return }
+    window.scrollTo?.(0, 0)
+    const h = document.querySelector<HTMLElement>('#main h1')
+    h?.setAttribute('tabindex', '-1')
+    h?.focus({ preventScroll: true })
+  }, [pathname])
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <aside className="fixed inset-y-0 left-0 hidden w-[210px] lg:block">
-        <Rail invite={me?.invite} admin={!!superadmin} />
-      </aside>
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="left" className="w-[210px] border-sidebar-border bg-sidebar p-0 [&_:focus-visible]:outline-inverse-link">
-          <SheetTitle className="sr-only">Menu</SheetTitle>
-          <SheetDescription className="sr-only">Navigasi utama</SheetDescription>
-          <Rail invite={me?.invite} admin={!!superadmin} onNavigate={() => setOpen(false)} />
-        </SheetContent>
-      </Sheet>
-      <div className="lg:pl-[210px]">
-        <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b bg-card px-5">
-          <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Buka menu" onClick={() => setOpen(true)}>
-            <Menu />
-          </Button>
-          {section && item && (
-            <span className="text-label text-muted-foreground">
-              {section.title} / {item.crumb}
-            </span>
-          )}
+      <a href="#main" className="sr-only rounded-md bg-card px-3 py-2 text-sm font-semibold focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50">
+        Lompat ke isi utama
+      </a>
+      {!phone && (
+        <aside className="fixed inset-y-0 left-0 w-[210px]">
+          <Rail items={items} invite={remind.me?.invite} open={open} />
+        </aside>
+      )}
+      <div className={phone ? 'pb-24' : 'pl-[210px]'}>
+        <header className={cn('sticky top-0 z-10 flex items-center gap-3 border-b bg-card px-5', phone ? 'h-[52px]' : 'h-14')}>
+          {phone
+            ? <span className="flex items-center gap-2 text-base font-bold"><img src="/phoenix.svg" alt="" className="size-7" />Phoenix</span>
+            : <span className="text-sm font-semibold">{page}</span>}
           <span className="flex-1" />
-          <span className="rounded-md bg-muted px-2 py-1 text-xs font-semibold text-muted-foreground">{today()}</span>
+          {!phone && <time dateTime={new Date(now).toISOString()} className="text-sm font-semibold tabular-nums text-muted-foreground">{wib(now).replace(':', '.')}</time>}
           <ThemeToggle />
           <AccountMenu remind={remind} />
         </header>
-        <main className="flex flex-col gap-4 p-5">{children}</main>
+        <main id="main" tabIndex={-1} className="flex flex-col gap-4 p-5 outline-none">{children}</main>
       </div>
+      {phone && <BottomBar items={items} open={open} />}
       <Toaster />
     </div>
   )
+}
+
+export default function AppShell({ children }: { children: ReactNode }) {
+  return <DayProvider><Shell>{children}</Shell></DayProvider>
 }

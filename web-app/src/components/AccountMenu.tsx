@@ -46,7 +46,7 @@ export function AccountMenu({ remind }: { remind: ReturnType<typeof useRemindMe>
         className="grid size-8 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary-ink">
         {initials(name)}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-72">
+      <DropdownMenuContent align="end" className="w-72 max-md:w-[calc(100vw-1rem)]">
         <DropdownMenuLabel className="font-normal">
           <div className="text-sm font-semibold">{name}</div>
           <div className="text-xs text-muted-foreground">{[employee?.nik, employee?.branch_name].filter(Boolean).join(' · ')}</div>
@@ -54,7 +54,7 @@ export function AccountMenu({ remind }: { remind: ReturnType<typeof useRemindMe>
         <DropdownMenuSeparator />
         <DropdownMenuLabel className="text-xs font-semibold text-muted-foreground">Akun terhubung</DropdownMenuLabel>
         {conns.map((c) => (
-          <div key={c.name} data-row className="flex items-center gap-2 px-2 py-1 text-sm">
+          <div key={c.name} data-row className="flex items-center gap-2 px-2 py-1 text-sm max-md:min-h-12">
             <span className={cn('size-2 shrink-0 rounded-full', c.on ? 'bg-success' : 'bg-muted-foreground/50')} aria-hidden />
             <span className="font-medium">{c.name}</span>
             <span className="flex-1 text-xs text-muted-foreground">{c.state}</span>

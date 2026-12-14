@@ -2,12 +2,80 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { BrowserRouter, MemoryRouter } from 'react-router-dom'
 import App from '@/App'
+import AppShell from '@/components/AppShell'
+import { usePublishDayOpen } from '@/features/today/dayContext'
 import { SessionProvider } from '@/features/session/SessionProvider'
 import { saveSession } from '@/lib/shelia'
 import { stubExt } from '@/test/ext'
 
 describe('AppShell', () => {
   afterEach(() => vi.unstubAllGlobals())
+
+  const Publish = ({ n }: { n: number | null }) => { usePublishDayOpen(n); return <h1>Riwayat</h1> }
+  const shell = (n: number | null, path = '/riwayat') =>
+    render(<MemoryRouter initialEntries={[path]}><SessionProvider><AppShell><Publish n={n} /></AppShell></SessionProvider></MemoryRouter>)
+
+  it('the rail is flat: Hari ini, Riwayat, Log API, and Ubah Absen under Admin for a superadmin', () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}')))
+    saveSession('t', { full_name: 'Andi', role_name: 'Superadmin' })
+    render(<MemoryRouter initialEntries={['/log-api']}><SessionProvider><App /></SessionProvider></MemoryRouter>)
+    const nav = screen.getByRole('navigation', { name: 'Menu utama' })
+    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(expect.arrayContaining(['Hari ini', 'Riwayat', 'Log API', 'Ubah Absen']))
+    expect(within(nav).getByText('Admin')).toBeInTheDocument()
+    for (const old of ['Absensi', 'Alat', 'Absen']) expect(within(nav).queryByText(old, { exact: true })).toBeNull()
+  })
+
+  it('the badge shows the published open count and hides at 0 or null', () => {
+    const { unmount } = shell(2)
+    expect(screen.getByRole('link', { name: /Hari ini/ })).toHaveTextContent('2')
+    expect(screen.getByLabelText('2 tugas terbuka')).toBeInTheDocument()
+    unmount(); shell(0)
+    expect(screen.queryByLabelText(/tugas terbuka/)).toBeNull()
+  })
+
+  it('the tab title carries the open count', () => {
+    const { unmount } = shell(2)
+    expect(document.title).toBe('(2) Riwayat · Phoenix')
+    unmount(); shell(0)
+    expect(document.title).toBe('Riwayat · Phoenix')
+  })
+
+  it('the skip link comes before the rail and points at the main content', () => {
+    shell(null)
+    const skip = screen.getByRole('link', { name: 'Lompat ke isi utama' })
+    expect(skip).toHaveAttribute('href', '#main')
+    expect(skip.compareDocumentPosition(screen.getByRole('link', { name: /Hari ini/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(document.getElementById('main')).not.toBeNull()
+  })
+
+  it('a route change focuses the page h1; the first load does not', async () => {
+    saveSession('t', { full_name: 'Budi' })
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data: [] }))))
+    render(<MemoryRouter initialEntries={['/log-api']}><SessionProvider><App /></SessionProvider></MemoryRouter>)
+    expect(document.activeElement).toBe(document.body)
+    fireEvent.click(screen.getByRole('link', { name: 'Riwayat' }))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Riwayat' })))
+  })
+
+  it('below 768 px a bottom bar replaces the rail and the menu button', () => {
+    const real = window.matchMedia
+    window.matchMedia = ((q: string) => ({ matches: q === '(max-width: 767px)', addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+    try {
+      shell(1)
+      const bar = screen.getByRole('navigation', { name: 'Menu utama' })
+      expect(bar.className).toMatch(/fixed/)
+      expect(within(bar).getByRole('link', { name: /Hari ini/ })).toHaveTextContent('1')
+      expect(screen.queryByRole('button', { name: 'Buka menu' })).toBeNull()
+    } finally { window.matchMedia = real }
+  })
+
+  it('the header shows the WIB clock and no breadcrumb or date chip', () => {
+    shell(null)
+    const header = screen.getByRole('banner')
+    expect(within(header).getByText(/^\d{2}\.\d{2}$/)).toBeInTheDocument()
+    expect(within(header).queryByText(/ \/ /)).toBeNull()
+    expect(within(header).queryByText(/\d{4}$/)).toBeNull()
+  })
   it('shows the rail links and marks the current page', () => {
     saveSession('t', { full_name: 'Budi', nik: '123', branch_name: 'Surabaya' })
     render(
@@ -17,7 +85,7 @@ describe('AppShell', () => {
         </SessionProvider>
       </MemoryRouter>,
     )
-    for (const name of ['Absen', 'Riwayat', 'Log API']) {
+    for (const name of ['Hari ini', 'Riwayat', 'Log API']) {
       expect(screen.getByRole('link', { name })).toBeInTheDocument()
     }
     expect(screen.getByRole('link', { name: 'Log API' })).toHaveAttribute('aria-current', 'page')
@@ -34,7 +102,7 @@ describe('AppShell', () => {
       fireEvent.click(screen.getByRole('link', { name: 'Riwayat' }))
       expect(start).toHaveBeenCalledTimes(1)
       expect(screen.getByRole('link', { name: 'Riwayat' })).toHaveAttribute('aria-current', 'page')
-      fireEvent.click(screen.getByRole('link', { name: 'Absen' }), { ctrlKey: true }) // new tab: the browser's job
+      fireEvent.click(screen.getByRole('link', { name: 'Hari ini' }), { ctrlKey: true }) // new tab: the browser's job
       expect(start).toHaveBeenCalledTimes(1)
     } finally { delete (document as { startViewTransition?: unknown }).startViewTransition }
   })
