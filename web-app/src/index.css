@@ -164,7 +164,7 @@
     */
     @apply bg-background;
     color: hsl(var(--foreground));
-    font-feature-settings: 'tnum' 1, 'cv11' 1;
+    font-feature-settings: 'cv11' 1; /* no tnum here: Inter's tnum also widens the hyphen; tables use tabular-nums */
   }
 
   /*
@@ -244,3 +244,5 @@ html.theming::view-transition-new(root) {
   background: hsl(var(--primary)); border: 3px solid hsl(var(--card)); box-shadow: 0 1px 4px hsl(0 0% 0% / 0.35);
 }
 .leaflet-container { font: inherit; }
+/* The map frame clips its overflow, so links in its corners draw their focus outline inward. */
+.leaflet-container a:focus-visible { outline-offset: -2px; }

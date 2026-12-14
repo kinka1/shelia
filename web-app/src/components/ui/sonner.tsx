@@ -1,23 +1,38 @@
+import { useSyncExternalStore } from 'react'
 import { Toaster as Sonner } from 'sonner'
 
 import { useTheme } from '@/lib/theme'
 
 type ToasterProps = React.ComponentProps<typeof Sonner>
 
+// Sonner's own phone breakpoint. On a phone a bottom toast covers the buttons at the end of a card
+// (Kosongkan and Kirim log), so phones get it at the top, over the top bar.
+const PHONE = '(max-width: 600px)'
+const usePhone = () =>
+  useSyncExternalStore(
+    (cb) => {
+      const m = window.matchMedia(PHONE)
+      m.addEventListener?.('change', cb)
+      return () => m.removeEventListener?.('change', cb)
+    },
+    () => window.matchMedia(PHONE).matches,
+  )
+
 /**
- * The app's toast outlet, mounted once in App.tsx. Toasts sit at the bottom right on the
+ * The app's toast outlet, mounted once in App.tsx. Toasts sit at the bottom right (top on a phone) on the
  * inverse surface (report 06 §3). Sonner styles the toast with its own attribute selectors,
  * so the surface comes in through its CSS variables and the rest needs `!`.
  * Toasts with an undo action pass `duration: 10_000` themselves.
  */
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme } = useTheme()
+  const phone = usePhone()
 
   return (
     <Sonner
       theme={theme}
       className="toaster group"
-      position="bottom-right"
+      position={phone ? 'top-center' : 'bottom-right'}
       duration={4500}
       visibleToasts={3}
       closeButton

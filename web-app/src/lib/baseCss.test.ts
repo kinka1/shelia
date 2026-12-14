@@ -33,8 +33,15 @@ test('radius, type, tabular numbers', () => {
   expect(css).toContain('--radius: 0.75rem')
   expect(ext.borderRadius).toMatchObject({ lg: 'var(--radius)', md: 'calc(var(--radius) - 4px)', sm: 'calc(var(--radius) - 6px)', xs: '4px' })
   expect(ext.fontSize.label).toEqual(['13px', '20px'])
-  expect(css).toMatch(/font-feature-settings:\s*'tnum' 1, 'cv11' 1/)
+  // Inter's tnum also makes the hyphen tabular ("Check-in" reads "Check - in"), so body text stays
+  // proportional and tables, where columns of numbers must line up, get tabular figures.
+  expect(css).toMatch(/body\s*\{[^}]*font-feature-settings:\s*'cv11' 1;/)
+  expect(css).not.toMatch(/body\s*\{[^}]*'tnum'/)
+  expect(readFileSync('src/components/ui/table.tsx', 'utf8')).toMatch(/<table[\s\S]*?tabular-nums/)
 })
+
+test('focus outlines inside the map are drawn inward, not cut by its rounded frame', () =>
+  expect(css).toMatch(/\.leaflet-container a:focus-visible\s*\{[^}]*outline-offset:\s*-2px/))
 
 test('unused animations are gone, shimmer is there', () => {
   for (const n of ['slide-in', 'fadeIn', 'slideUp']) expect(css).not.toContain(`@keyframes ${n}`)
