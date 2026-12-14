@@ -187,7 +187,7 @@ export default function UbahAbsen() {
             <li key={r.id} className="flex items-center gap-3 p-3">
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{r.name}</p>
-                <p className="text-label tabular-nums text-muted-foreground">{week && `${dayLabel(r.date)} · `}{clock(r.checkIn) || 'Belum masuk'} – {clock(r.checkOut) || 'Belum pulang'}</p>
+                <p className="text-label tabular-nums text-muted-foreground">{week && `${dayLabel(r.date)} · `}{clock(r.checkIn) || 'Belum masuk'} · {clock(r.checkOut) || 'Belum pulang'}</p>
                 <div className="mt-1 flex flex-wrap items-center gap-2 text-label">{tag(r)}{note(r)}</div>
               </div>
               {ubah(r)}
