@@ -13,7 +13,7 @@ test('pulang table', () => {
     'Bagas       ✅     ⏳',
     'Rina        ⏳     –',
     'Dimas       –      ✅</pre>', '',
-    'Belum: Bagas (Log), Rina (Pulang)'].join('\n'))
+    'Belum: Bagas (Log)'].join('\n'))
 })
 
 test('masuk table has only Shelia people and the Shelia column', () => {
@@ -41,15 +41,23 @@ test('names are escaped and cut to 8', () => {
 
 test('nudges', () => {
   assert.equal(renderNudge('masuk', rows), 'Masih belum absen masuk Shelia: Bagas, Rina')
-  assert.equal(renderNudge('pulang', rows), 'Masih belum: Bagas (kirim log), Rina (absen pulang)')
+  assert.equal(renderNudge('pulang', rows), 'Masih belum: Bagas (kirim log)')
   assert.equal(renderNudge('pulang', [r('A', { maganghub: true, log: true })]), null)
 })
 
 test('final', () => {
   assert.match(renderFinal('2026-11-18', rows), /^🏁 <b>Hasil hari ini<\/b> · Rabu 18 Nov\n/)
-  assert.match(renderFinal('2026-11-18', rows), /Belum lengkap: Bagas \(Log\), Rina \(Pulang\)$/)
+  assert.match(renderFinal('2026-11-18', rows), /Belum lengkap: Bagas \(Log\)$/)
   assert.match(renderFinal('2026-11-18', [r('A', { maganghub: true, log: true })]), /Semua lengkap ✅$/)
   assert.match(renderFinal('2026-11-18', [r('A', { shelia: true, pulang: true })]), /Semua lengkap ✅$/)
 })
 
 test('libur', () => assert.equal(renderLibur('2026-11-18'), '🏖️ <b>Libur hari ini</b> · Rabu 18 Nov'))
+
+test('pulang is open only after a check-in: people on leave or absent are never named for check-out', () => {
+  const leave = r('Rina', { shelia: true }) // no check-in today
+  const out = r('Sari', { shelia: true, masuk: true }) // checked in, not out
+  assert.equal(renderNudge('pulang', [leave, out]), 'Masih belum: Sari (absen pulang)')
+  assert.match(renderTable('pulang', '2026-11-18', [leave, out]), /Belum: Sari \(Pulang\)$/)
+  assert.match(renderFinal('2026-11-18', [leave]), /Semua lengkap ✅$/)
+})

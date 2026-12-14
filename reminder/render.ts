@@ -33,7 +33,8 @@ function grid(slot: Slot, rows: Row[], ended: boolean): string {
 // Logbook for those who use it) in the afternoon.
 const open = (slot: Slot, r: Row): ('masuk' | 'pulang' | 'log')[] => slot === 'masuk'
   ? (r.shelia && !r.masuk ? ['masuk'] : [])
-  : [...(r.shelia && !r.pulang ? ['pulang' as const] : []), ...(r.maganghub && !r.log ? ['log' as const] : [])]
+  // Check-out is open only after a check-in: people on leave, sick or absent are never named for it.
+  : [...(r.shelia && r.masuk && !r.pulang ? ['pulang' as const] : []), ...(r.maganghub && !r.log ? ['log' as const] : [])]
 const missing = (slot: Slot, rows: Row[]) => rows.filter((r) => open(slot, r).length)
 const COL = { masuk: 'Shelia', pulang: 'Pulang', log: 'Log' }
 const VERB = { masuk: 'absen masuk', pulang: 'absen pulang', log: 'kirim log' }

@@ -40,7 +40,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setRbacAdmin(null); setAccessFailed(false)
     sheliaApi<{ data?: { roles?: unknown } }>('/me/access?platform=web', { action: 'Cek akses' })
       .then((b) => live && setRbacAdmin(Array.isArray(b.data?.roles) && b.data.roles.includes('Superadmin')))
-      .catch(() => { if (live) { setRbacAdmin(false); setAccessFailed(true) } })
+      // A 401 is an expired session (onUnauthorized logs out), not a failed check.
+      .catch((e) => { if (live) { setRbacAdmin(false); setAccessFailed(!(e instanceof ApiError && e.status === 401)) } })
     return () => { live = false }
   }, [token, employee, accessTry])
   const retryAccess = useCallback(() => setAccessTry((n) => n + 1), [])
@@ -80,7 +81,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo(
-    () => ({ token, employee, login, logout, expiredMessage, superadmin, accessFailed, retryAccess }),
+    () => ({ token, employee, login, logout, expiredMessage, superadmin, accessFailed: accessFailed && !!token, retryAccess }),
     [token, employee, login, logout, expiredMessage, superadmin, accessFailed, retryAccess],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

@@ -112,21 +112,23 @@ export function TodayStatus({ shelia, mh, lb, loading }: { shelia: Item | null; 
   )
 }
 
+/** A tab left open past midnight: the whole day is keyed by the date, so the new day starts from empty state
+ *  (Shelia status, sent time, Logbook, form texts) and nothing from yesterday is ever reported as today's. */
 export default function Absen() {
+  const date = useWibDate()
+  const shown = useRef(date)
+  useEffect(() => {
+    if (shown.current === date) return
+    shown.current = date
+    toast('Hari sudah berganti. Status hari ini dimuat ulang.')
+  }, [date])
+  return <AbsenDay key={date} date={date} />
+}
+
+function AbsenDay({ date }: { date: string }) {
   const { token, employee } = useSession()
   const shelia = useToday(!!token)
-  const date = useWibDate()
   const [sentAt, setSentAt] = useState<string | null>(null)
-  // A tab left open past midnight: yesterday's status and texts must not carry over. The MagangHub card is keyed
-  // by the date (so its form state starts fresh), and Shelia's status loads again.
-  const shownDate = useRef(date)
-  useEffect(() => {
-    if (shownDate.current === date) return
-    shownDate.current = date
-    setSentAt(null)
-    if (token) void shelia.reload()
-    toast('Hari sudah berganti. Status hari ini dimuat ulang.')
-  }, [date]) // eslint-disable-line react-hooks/exhaustive-deps
   const [mhConnected, setMhConnected] = useState(false)
   const [lb, setLb] = useState(() => ({ connected: !!getLbAuth(), sent: false, error: false }))
   const log = logDone({ mhSent: !!sentAt, lbConnected: lb.connected, lbSent: lb.sent })
@@ -138,7 +140,7 @@ export default function Absen() {
       <TodayStatus shelia={sheliaItem(shelia.today, shelia.loading, !!token)} mh={mhItem(sentAt, mhConnected)} lb={lb.connected ? lbItem(lb.sent, lb.error) : null} loading={!!token && shelia.loading} />
       <div className="grid items-start gap-5 lg:grid-cols-2">
         <Card id="form-shelia" className="scroll-mt-20 p-5 shadow-none">{token ? <SheliaCard {...shelia} /> : <LoginPage />}</Card>
-        <Card id="form-maganghub" className="scroll-mt-20 p-5 shadow-none"><MagangHubCard key={date} onSentAt={setSentAt} onConnected={setMhConnected} onLogbook={setLb} /></Card>
+        <Card id="form-maganghub" className="scroll-mt-20 p-5 shadow-none"><MagangHubCard onSentAt={setSentAt} onConnected={setMhConnected} onLogbook={setLb} /></Card>
       </div>
     </div>
   )

@@ -90,6 +90,14 @@ describe('UbahAbsen', () => {
     expect(await screen.findByText(/Menampilkan 2 dari 140/)).toBeInTheDocument()
   })
 
+  it('an expired session during the access check sends home (no useless retry)', async () => {
+    saveSession('tok', { full_name: 'Andi', role_name: 'Administrator' })
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => String(url).startsWith('/api/me/access') ? json({ message: 'Unauthenticated.' }, 401) : json({ data: { data: ROWS } })))
+    ui()
+    expect(await screen.findByText('HOME')).toBeInTheDocument()
+    expect(screen.queryByText(/Belum bisa memeriksa akses admin/)).toBeNull()
+  })
+
   it('a failed access check says so with a retry, instead of sending a Superadmin home', async () => {
     saveSession('tok', { full_name: 'Andi', role_name: 'Administrator' })
     let fail = true
