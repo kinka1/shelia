@@ -86,6 +86,7 @@ describe('setupModel', () => {
 describe('setup storage', () => {
   afterEach(() => localStorage.clear())
   it('merges into one key and survives corrupt JSON', () => {
+    localStorage.clear()
     writeSetup({ telegram: 'yes' }); writeSetup({ skips: { logbook: true } })
     expect(readSetup()).toEqual({ telegram: 'yes', skips: { logbook: true } })
     localStorage.setItem('setup.state', '{oops')

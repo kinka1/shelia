@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest'
-import { afterEach } from 'vitest'
+import { afterEach, beforeEach } from 'vitest'
 import { cleanup } from '@testing-library/react'
 
 /**
@@ -126,3 +126,6 @@ if (!URL.revokeObjectURL) {
 afterEach(() => {
   cleanup()
 })
+
+// Most app tests are about a user who finished setup; the first-run gate has its own tests (features/setup).
+beforeEach(() => { try { localStorage.setItem('setup.state', JSON.stringify({ done: true })) } catch { /* no storage */ } })

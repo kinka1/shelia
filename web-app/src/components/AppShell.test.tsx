@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { BrowserRouter, MemoryRouter } from 'react-router-dom'
 import App from '@/App'
 import AppShell from '@/components/AppShell'
+import { SetupProvider } from '@/features/setup/SetupProvider'
 import { usePublishDayOpen, usePublishReminder } from '@/features/today/dayContext'
 import { SessionProvider } from '@/features/session/SessionProvider'
 import { saveSession } from '@/lib/shelia'
@@ -14,7 +15,7 @@ describe('AppShell', () => {
 
   const Publish = ({ n }: { n: number | null }) => { usePublishDayOpen(n); return <h1>Riwayat</h1> }
   const shell = (n: number | null, path = '/riwayat') =>
-    render(<MemoryRouter initialEntries={[path]}><SessionProvider><AppShell><Publish n={n} /></AppShell></SessionProvider></MemoryRouter>)
+    render(<MemoryRouter initialEntries={[path]}><SessionProvider><SetupProvider><AppShell><Publish n={n} /></AppShell></SetupProvider></SessionProvider></MemoryRouter>)
 
   it('the rail is flat: Hari ini, Riwayat, Log API, and Ubah Absen under Admin for a superadmin', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}')))
@@ -39,13 +40,13 @@ describe('AppShell', () => {
     const { unmount } = shell(null)
     expect(screen.queryByText(/Pengingat/)).toBeNull()
     unmount()
-    render(<MemoryRouter initialEntries={['/riwayat']}><SessionProvider><AppShell><Line /></AppShell></SessionProvider></MemoryRouter>)
+    render(<MemoryRouter initialEntries={['/riwayat']}><SessionProvider><SetupProvider><AppShell><Line /></AppShell></SetupProvider></SessionProvider></MemoryRouter>)
     expect(within(screen.getByRole('navigation', { name: 'Menu utama' })).getByText('Pengingat aktif · Berikutnya 17.00, absen pulang.')).toBeInTheDocument()
   })
 
   it('a count published for another day (a tab open past midnight) shows no badge', () => {
     const Old = () => { usePublishDayOpen(3, '2020-01-01'); return <h1>Riwayat</h1> }
-    render(<MemoryRouter initialEntries={['/riwayat']}><SessionProvider><AppShell><Old /></AppShell></SessionProvider></MemoryRouter>)
+    render(<MemoryRouter initialEntries={['/riwayat']}><SessionProvider><SetupProvider><AppShell><Old /></AppShell></SetupProvider></SessionProvider></MemoryRouter>)
     expect(screen.queryByLabelText(/tugas terbuka/)).toBeNull()
     expect(document.title).toBe('Riwayat · Phoenix')
   })
@@ -175,6 +176,7 @@ describe('AppShell', () => {
 
   it('opens without a Shelia login: Absen shows the login in the Shelia card, MagangHub still there', async () => {
     localStorage.clear()
+    localStorage.setItem('setup.state', JSON.stringify({ done: true })) // a user past the first run
     const f = vi.fn(async (_u: string) => new Response(JSON.stringify({ data: [] })))
     vi.stubGlobal('fetch', f)
     render(<MemoryRouter initialEntries={['/']}><SessionProvider><App /></SessionProvider></MemoryRouter>)
@@ -188,6 +190,7 @@ describe('AppShell', () => {
 
   it('one Riwayat item; the old Riwayat links open the combined page', async () => {
     localStorage.clear()
+    localStorage.setItem('setup.state', JSON.stringify({ done: true })) // a user past the first run
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}')))
     for (const old of ['/riwayat-shelia', '/riwayat-maganghub']) {
       const { unmount } = render(<MemoryRouter initialEntries={[old]}><SessionProvider><App /></SessionProvider></MemoryRouter>)
@@ -213,6 +216,7 @@ describe('AppShell', () => {
 
   it('the top status follows Keluar dari MagangHub (account menu) and Hubungkan', async () => {
     localStorage.clear()
+    localStorage.setItem('setup.state', JSON.stringify({ done: true })) // a user past the first run
     localStorage.setItem('maganghub.token', 'mh-tok')
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data: [], total: 0 }))))
     stubExt((m) => (m.type === 'hello' ? { ok: true, version: '1.1.0' } : { ok: true, token: 'again' }))

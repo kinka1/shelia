@@ -16,7 +16,8 @@ describe('LoginPage', () => {
   it('requires both fields', () => {
     ui()
     fireEvent.click(screen.getByRole('button', { name: 'Masuk' }))
-    expect(screen.getByRole('alert')).toHaveTextContent('NIK dan password wajib diisi.')
+    expect(screen.getByText('Isi NIK.')).toBeInTheDocument()
+    expect(screen.getByText('Isi password.')).toBeInTheDocument()
   })
 
   it('saves the session on success', async () => {

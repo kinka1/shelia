@@ -7,7 +7,7 @@ import ThemeToggle from '@/components/ThemeToggle'
 import { AccountMenu } from '@/components/AccountMenu'
 import { useSession } from '@/features/session/SessionProvider'
 import { TelegramFooter } from '@/features/remind/TelegramFooter'
-import { useRemindMe } from '@/features/remind/useRemindMe'
+import { useSetup } from '@/features/setup/SetupProvider'
 import { DayProvider, useDayOpen, useReminder, type Reminder } from '@/features/today/dayContext'
 import { useNow } from '@/features/today/useNow'
 import { canTransition } from '@/lib/theme'
@@ -108,7 +108,7 @@ function BottomBar({ items, open }: { items: Item[]; open: number | null }) {
 function Shell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
   const { superadmin } = useSession()
-  const remind = useRemindMe()
+  const { remind } = useSetup()
   const open = useDayOpen()
   const reminder = useReminder()
   const phone = useMedia(PHONE)
