@@ -54,7 +54,6 @@ function copy(text: string) {
   void navigator.clipboard?.writeText(text).then(() => toast('Disalin'), () => toast.error('Tidak bisa menyalin di browser ini'))
 }
 const logText = (l: MhLog) => `Aktivitas:\n${l.activity_log ?? ''}\n\nPembelajaran:\n${l.lesson_learned ?? ''}\n\nKendala:\n${l.obstacles ?? ''}`
-const outText = (d: RDay) => `Saya lupa absen pulang pada ${longDate(d.date)}. Mohon koreksi jam pulang saya.`
 
 /** Riwayat: one state per day, problems first, the day beside the calendar. */
 export default function Riwayat() {
@@ -195,16 +194,11 @@ export default function Riwayat() {
             <div key={d.date} className="flex flex-wrap items-center gap-2 border-t pt-2 text-sm first-of-type:border-0 first-of-type:pt-0">
               <AlertTriangle className="size-4 text-destructive-ink" aria-hidden />
               <button type="button" className="font-medium underline-offset-2 hover:underline" onClick={() => pick(d.date)}>
-                {d.missedOut ? `Belum check-out ${short(d.date)}` : `Log ${short(d.date)} ditolak`}
+                {`Log ${short(d.date)} ditolak`}
               </button>
               <span className="flex-1" />
-              {d.missedOut ? (<>
-                <span className="text-label text-muted-foreground">Ajukan koreksi lewat aplikasi Shelia atau HR.</span>
-                <Button size="sm" variant="outline" onClick={() => copy(outText(d))}>Salin teks</Button>
-              </>) : (<>
-                <Button size="sm" variant="outline" onClick={() => d.log && copy(logText(d.log))}>Salin teks</Button>
-                <a href={MH_SITE} target="_blank" rel="noopener noreferrer" className={buttonVariants({ size: 'sm', variant: 'outline' })}>Buka MagangHub</a>
-              </>)}
+              <Button size="sm" variant="outline" onClick={() => d.log && copy(logText(d.log))}>Salin teks</Button>
+              <a href={MH_SITE} target="_blank" rel="noopener noreferrer" className={buttonVariants({ size: 'sm', variant: 'outline' })}>Buka MagangHub</a>
             </div>
           ))}
         </section>
@@ -276,7 +270,7 @@ function Legend({ lb, phone }: { lb: boolean; phone: boolean }) {
   const body = (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
       {(['lengkap', 'belum', 'tindakan', 'off'] as const).map((k) => { const I = ICON[k]; return <span key={k} className="flex items-center gap-1"><I.icon className={cn('size-3.5', I.ink)} aria-hidden />{KIND_LABEL[k]}</span> })}
-      <span>Garis: Masuk, Log harian{lb ? ', Logbook' : ''}, Pulang</span>
+      <span>Garis: Masuk, Log harian{lb ? ', Logbook' : ''}, Pulang (opsional)</span>
     </div>
   )
   return phone ? <details><summary className="cursor-pointer text-xs font-medium">Arti tanda</summary><div className="pt-2">{body}</div></details> : body
@@ -285,7 +279,7 @@ function Legend({ lb, phone }: { lb: boolean; phone: boolean }) {
 const Line = ({ k, v }: { k: string; v: ReactNode }) => <><dt className="text-muted-foreground">{k}</dt><dd>{v}</dd></>
 
 function DayDetail({ d, ready, lbOn, onMove, canNext }: { d: RDay; ready: boolean; lbOn: boolean; onMove: (n: number) => void; canNext: boolean }) {
-  const due = Object.values(d.marks).filter((m) => m !== 'unknown' && m !== 'excused')
+  const due = Object.entries(d.marks).filter(([k, m]) => k !== 'pulang' && m !== 'unknown' && m !== 'excused').map(([, m]) => m)
   const I = ICON[d.kind]
   if (!ready) return (<>
     <h2 className="text-base font-semibold">{longDate(d.date)}</h2>
@@ -311,12 +305,7 @@ function DayDetail({ d, ready, lbOn, onMove, canNext }: { d: RDay; ready: boolea
           <Line k="Status" v={BUCKET[bucketOf(s.status, s.check_in?.status)].label} />
         </dl>
       )) : <p className="text-label text-muted-foreground">Tidak ada sesi.</p>}
-      {d.missedOut && (
-        <div className="flex flex-wrap items-center gap-2 rounded-md bg-destructive/10 px-3 py-2 text-label text-destructive-ink">
-          <span className="flex-1">Belum check-out. Ajukan koreksi lewat aplikasi Shelia atau HR.</span>
-          <Button size="sm" variant="outline" onClick={() => copy(outText(d))}>Salin teks</Button>
-        </div>
-      )}
+      {d.missedOut && <p className="text-label text-muted-foreground">Tidak check-out. Check-out tidak wajib.</p>}
     </div>
     <div className="flex flex-col gap-2">
       <h3 className="text-xs font-semibold text-muted-foreground">Log harian · MagangHub</h3>

@@ -151,6 +151,8 @@ export const KIND_LABEL: Record<DayKind, string> = {
   lengkap: 'Lengkap', belum: 'Belum lengkap', tindakan: 'Perlu tindakan', off: 'Tidak dihitung', today: 'Hari ini', later: 'Nanti',
 }
 const PRESENT: Bucket[] = ['hadir', 'terlambat', 'dinas']
+/** The internal Logbook started on this day; it is not due before it. */
+export const LB_START = '2026-12-10'
 const FINISHED = new Set(['checked_out', 'completed', 'done', 'completedlate', 'completedtrip', 'done_late'])
 
 /** Days, counts and the "Perlu tindakan" list of one month. An unknown source (not connected or failed) is never
@@ -175,10 +177,11 @@ export function riwayatMonth(i: MonthInput) {
     const marks: RDay['marks'] = {
       masuk: shelia(checkedIn),
       log: i.logs === 'unknown' || (i.logsFrom && date < i.logsFrom) ? 'unknown' : !log ? 'missing' : log.state === 'REJECTED' || log.status === 'REJECTED' ? 'rejected' : 'done',
-      ...(i.lb !== 'none' && { logbook: i.lb === 'unknown' ? 'unknown' : lb ? 'done' : 'missing' }),
+      ...(i.lb !== 'none' && { logbook: date < LB_START ? 'excused' : i.lb === 'unknown' ? 'unknown' : lb ? 'done' : 'missing' }),
       pulang: shelia(checkedOut),
     }
-    const due = Object.values(marks).filter((x) => x !== 'unknown' && x !== 'excused')
+    // Check-out is optional: its mark is shown, but it is never a duty.
+    const due = Object.entries(marks).filter(([k, x]) => k !== 'pulang' && x !== 'unknown' && x !== 'excused').map(([, x]) => x)
     const holiday = holidayName(date)
     const off = weekday(date) >= 5 || !!holiday
     let kind: DayKind, word: string | undefined
@@ -186,7 +189,6 @@ export function riwayatMonth(i: MonthInput) {
     else if (date > i.today) kind = 'later'
     else if (!due.length) kind = 'off' // nothing known about this day: not counted either way
     else if (marks.log === 'rejected') { kind = 'tindakan'; word = 'Log ditolak' }
-    else if (missedOut) { kind = 'tindakan'; word = 'Belum check-out' }
     else if (due.every((x) => x === 'done')) kind = 'lengkap'
     else kind = date === i.today ? 'today' : 'belum'
     if (leave && !word) word = buckets.includes('cuti') ? 'Cuti' : 'Izin'

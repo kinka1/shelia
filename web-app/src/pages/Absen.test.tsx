@@ -41,13 +41,13 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('Hari ini', () => {
-  it('shows "Hari ini", the long date and "1 dari 3" with a 3-segment bar', () => {
+  it('shows "Hari ini", the long date and "1 dari 2" with a 2-segment bar (check-out is optional)', () => {
     st.today = inNow
     ui()
     expect(screen.getByRole('heading', { level: 1, name: 'Hari ini' })).toBeInTheDocument()
     expect(screen.getByText('Senin, 14 Desember 2026')).toBeInTheDocument()
-    expect(screen.getByText('1 dari 3 selesai')).toBeInTheDocument()
-    expect(screen.getAllByTestId('segment').map((s) => s.dataset.done)).toEqual(['true', 'false', 'false'])
+    expect(screen.getByText('1 dari 2 selesai')).toBeInTheDocument()
+    expect(screen.getAllByTestId('segment').map((s) => s.dataset.done)).toEqual(['true', 'false'])
   })
 
   it('the timeline lists Masuk, Log harian, Pulang (and Logbook when connected) with state words', () => {
@@ -55,7 +55,7 @@ describe('Hari ini', () => {
     ui()
     const list = screen.getByRole('list', { name: 'Tugas hari ini' })
     expect(within(list).getAllByRole('button').map((b) => b.textContent)).toEqual([
-      'MasukBelum masuk', 'Log harianBelum diisi', 'LogbookBelum diisi', 'PulangSetelah masuk',
+      'MasukBelum masuk', 'Log harianBelum diisi', 'LogbookBelum diisi', 'PulangOpsional',
     ])
     expect(within(list).getByRole('button', { name: /Masuk/ })).toHaveAttribute('aria-current', 'step')
   })
@@ -97,12 +97,12 @@ describe('Hari ini', () => {
     const live = document.querySelector('[aria-live="polite"].sr-only')!
     expect(live.textContent).toBe('')
     act(() => st.report.sent('13:05'))
-    expect(live.textContent).toBe('Log harian: Terkirim 13.05. 2 dari 3 selesai.')
+    expect(live.textContent).toBe('Log harian: Terkirim 13.05. 2 dari 2 selesai.')
   })
 
   it('publishes the open count to the shell, and nothing on a rest day', () => {
     const { unmount } = ui()
-    expect(screen.getByLabelText('open')).toHaveTextContent('3')
+    expect(screen.getByLabelText('open')).toHaveTextContent('2')
     unmount()
     vi.setSystemTime(new Date('2026-12-19T02:00:00Z')) // Saturday
     ui()
@@ -139,6 +139,7 @@ describe('offline and deep links', () => {
 })
 
 describe('the completion peak', () => {
+  beforeEach(() => localStorage.removeItem('hariini.peak')) // earlier tests in this file can finish a day
   const allIn = { status: 'checked_in', next_action: null, sessions: [{ work_date: MON, check_in_time: `${MON} 07:41:00`, check_out_time: `${MON} 17:05:00`, shift: { check_out_start_at: `${MON} 17:00:00` } }] }
   afterEach(() => localStorage.clear())
   it('runs on the change to done, not on a finished load, and once a day', () => {

@@ -6,8 +6,8 @@ import { CUTI, IZIN } from '@/lib/riwayat'
 
 export type DutyKey = 'masuk' | 'log' | 'logbook' | 'pulang'
 export type DutyState = 'done' | 'open' | 'problem' | 'later' | 'rest'
-export type Duty = { key: DutyKey; label: string; state: DutyState; detail: string }
-export type Panel = 'login' | 'shelia' | 'log' | 'wait' | 'done' | 'rest'
+export type Duty = { key: DutyKey; label: string; state: DutyState; detail: string; optional?: true }
+export type Panel = 'login' | 'shelia' | 'log' | 'done' | 'rest'
 export type DayInput = {
   date: string; now: number; holiday: boolean
   shelia: { loggedIn: boolean; today: any | null; failed?: boolean }
@@ -66,9 +66,9 @@ export function dayModel(i: DayInput): Day {
     : unknown ? { key: 'pulang', label: 'Pulang', ...unknown }
     : pulangDone ? { key: 'pulang', label: 'Pulang', state: 'done', detail: `Pulang ${dot(last?.check_out_time, last?.work_date)}` }
     : leave ? { key: 'pulang', label: 'Pulang', state: 'rest', detail: leaveText }
-    : !masukDone ? { key: 'pulang', label: 'Pulang', state: 'later', detail: 'Setelah masuk' }
-    : checkOutAt && i.now < checkOutAt ? { key: 'pulang', label: 'Pulang', state: 'later', detail: `Dibuka ${dot(last.shift.check_out_start_at)}` }
-    : { key: 'pulang', label: 'Pulang', state: 'open', detail: 'Belum pulang' }
+    : !masukDone ? { key: 'pulang', label: 'Pulang', state: 'later', detail: 'Opsional' }
+    : checkOutAt && i.now < checkOutAt ? { key: 'pulang', label: 'Pulang', state: 'later', detail: `Opsional · dibuka ${dot(last.shift.check_out_start_at)}` }
+    : { key: 'pulang', label: 'Pulang', state: 'open', detail: 'Opsional' }
   const log: Duty = i.mh.sentAt ? { key: 'log', label: 'Log harian', state: 'done', detail: `Terkirim ${i.mh.sentAt}` }
     : !i.mh.connected ? { key: 'log', label: 'Log harian', state: 'problem', detail: 'Belum terhubung' }
     : { key: 'log', label: 'Log harian', state: 'open', detail: 'Belum diisi' }
@@ -76,7 +76,8 @@ export function dayModel(i: DayInput): Day {
     : i.lb.sent ? { key: 'logbook', label: 'Logbook', state: 'done', detail: 'Terisi' }
     : i.lb.error ? { key: 'logbook', label: 'Logbook', state: 'problem', detail: 'Status belum pasti' }
     : { key: 'logbook', label: 'Logbook', state: 'open', detail: 'Belum diisi' }
-  const duties = [masuk, log, ...(logbook ? [logbook] : []), pulang].map(restDuty)
+  // Check-out is optional: shown, but never counted and never the next step (it opens from its row).
+  const duties = [masuk, log, ...(logbook ? [logbook] : []), { ...pulang, optional: true as const }].map(restDuty)
   const d = (k: DutyKey) => duties.find((x) => x.key === k)!
 
   let next: Panel, current: DutyKey | null
@@ -86,13 +87,11 @@ export function dayModel(i: DayInput): Day {
   else if (isOpen(d('masuk'))) [next, current] = ['shelia', 'masuk']
   else if (isOpen(d('log'))) [next, current] = ['log', 'log']
   else if (logbook && isOpen(d('logbook'))) [next, current] = ['log', 'logbook']
-  else if (isOpen(d('pulang'))) [next, current] = ['shelia', 'pulang']
-  else if (d('pulang').state === 'later' && masukDone) [next, current] = ['wait', 'pulang']
   else [next, current] = ['done', null]
 
   return {
     ready: !i.shelia.loggedIn || !!t,
-    duties, open: duties.filter((x) => x.state !== 'done' && x.state !== 'rest').length, total: duties.length,
+    duties, open: duties.filter((x) => !x.optional && x.state !== 'done' && x.state !== 'rest').length, total: duties.filter((x) => !x.optional).length,
     next, current, rest, checkOutAt, checkInAt: wibMs(last?.check_in_time),
   }
 }

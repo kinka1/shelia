@@ -18,31 +18,31 @@ const input = (o: Partial<DayInput> = {}): DayInput => ({
 const duty = (d: ReturnType<typeof dayModel>, k: DutyKey) => d.duties.find((x) => x.key === k)
 
 describe('dayModel', () => {
-  it('a weekday before check-in: three open duties, the Shelia panel first', () => {
+  it('a weekday before check-in: two open duties (check-out is optional), the Shelia panel first', () => {
     const d = dayModel(input())
     expect(d.duties.map((x) => [x.key, x.state, x.detail])).toEqual([
-      ['masuk', 'open', 'Belum masuk'], ['log', 'open', 'Belum diisi'], ['pulang', 'later', 'Setelah masuk'],
+      ['masuk', 'open', 'Belum masuk'], ['log', 'open', 'Belum diisi'], ['pulang', 'later', 'Opsional'],
     ])
-    expect([d.total, d.open, d.next, d.current, d.ready]).toEqual([3, 3, 'shelia', 'masuk', true])
+    expect([d.total, d.open, d.next, d.current, d.ready]).toEqual([2, 2, 'shelia', 'masuk', true])
   })
 
   it('checked in: masuk done at 07.41, the log is next, pulang opens at 17.00', () => {
     const d = dayModel(input({ shelia: { loggedIn: true, today: inNow } }))
     expect(duty(d, 'masuk')).toMatchObject({ state: 'done', detail: 'Masuk 07.41' })
-    expect(duty(d, 'pulang')).toMatchObject({ state: 'later', detail: 'Dibuka 17.00' })
+    expect(duty(d, 'pulang')).toMatchObject({ state: 'later', detail: 'Opsional · dibuka 17.00' })
     expect([d.next, d.current, d.checkOutAt]).toEqual(['log', 'log', at('17:00')])
   })
 
-  it('log sent and check-out not open yet: the wait panel', () => {
+  it('log sent: the day is done, check-out not open yet does not hold it', () => {
     const d = dayModel(input({ shelia: { loggedIn: true, today: inNow }, mh: { connected: true, sentAt: '13.05' } }))
     expect(duty(d, 'log')).toMatchObject({ state: 'done', detail: 'Terkirim 13.05' })
-    expect([d.next, d.current, d.open]).toEqual(['wait', 'pulang', 1])
+    expect([d.next, d.current, d.open]).toEqual(['done', null, 0])
   })
 
-  it('check-out open: pulang is open and the Shelia panel is next', () => {
+  it('check-out open: pulang is open but optional, the day is done', () => {
     const d = dayModel(input({ now: at('17:10'), shelia: { loggedIn: true, today: inNow }, mh: { connected: true, sentAt: '13.05' } }))
-    expect(duty(d, 'pulang')).toMatchObject({ state: 'open', detail: 'Belum pulang' })
-    expect(d.next).toBe('shelia')
+    expect(duty(d, 'pulang')).toMatchObject({ state: 'open', detail: 'Opsional' })
+    expect(d.next).toBe('done')
   })
 
   it('everything done: open 0 and the done panel', () => {
@@ -53,7 +53,7 @@ describe('dayModel', () => {
 
   it('a connected Logbook is a fourth duty and keeps the log panel open until it is sent', () => {
     const lb = { connected: true, sent: false, error: false }
-    expect(dayModel(input({ lb })).total).toBe(4)
+    expect(dayModel(input({ lb })).total).toBe(3)
     const d = dayModel(input({ lb, shelia: { loggedIn: true, today: inNow }, mh: { connected: true, sentAt: '13.05' } }))
     expect(duty(d, 'logbook')).toMatchObject({ state: 'open', detail: 'Belum diisi' })
     expect([d.next, d.current]).toEqual(['log', 'logbook'])
@@ -67,13 +67,13 @@ describe('dayModel', () => {
   it('MagangHub not connected is a problem that still counts as open', () => {
     const d = dayModel(input({ mh: { connected: false, sentAt: null } }))
     expect(duty(d, 'log')).toMatchObject({ state: 'problem', detail: 'Belum terhubung' })
-    expect(d.open).toBe(3)
+    expect(d.open).toBe(2)
   })
 
-  it('no Shelia login: masuk needs a login, the login panel is next, both Shelia duties count', () => {
+  it('no Shelia login: masuk needs a login, the login panel is next, masuk and the log count (check-out is optional)', () => {
     const d = dayModel(input({ shelia: { loggedIn: false, today: null } }))
     expect(duty(d, 'masuk')).toMatchObject({ state: 'problem', detail: 'Perlu login' })
-    expect([d.next, d.open, d.ready]).toEqual(['login', 3, true])
+    expect([d.next, d.open, d.ready]).toEqual(['login', 2, true])
     expect(panelOf('pulang', d)).toBe('login')
   })
 
@@ -138,5 +138,16 @@ describe('reminders', () => {
     expect(reminderLine({ ext: true, telegram: true, day: done, next: null })).toEqual({ tone: 'diam', text: 'Pengingat diam · Semua tugas hari ini selesai.' })
     const natal = dayModel(input({ date: '2026-12-25' }))
     expect(reminderLine({ ext: true, telegram: false, day: natal, next: null })).toEqual({ tone: 'diam', text: 'Pengingat diam · Libur nasional, Hari Raya Natal.' })
+  })
+})
+
+describe('check-out is optional', () => {
+  it('Pulang is shown as Opsional and left out of the count; the log done means the day is done', () => {
+    const d = dayModel(input({ shelia: { loggedIn: true, today: inNow }, mh: { connected: true, sentAt: '13.05' } }))
+    expect(d.duties.find((x) => x.key === 'pulang')).toMatchObject({ optional: true, detail: 'Opsional · dibuka 17.00' })
+    expect([d.open, d.total, d.next, d.current]).toEqual([0, 2, 'done', null])
+  })
+  it('before check-in the count is Masuk and the log only', () => {
+    expect(dayModel(input()).open).toBe(2)
   })
 })

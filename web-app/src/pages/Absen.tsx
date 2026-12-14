@@ -10,7 +10,7 @@ import { useRemindMe } from '@/features/remind/useRemindMe'
 import { useRemindReport } from '@/features/remind/useRemindReport'
 import { usePublishDayOpen, usePublishReminder } from '@/features/today/dayContext'
 import { dayModel, nextReminder, panelOf, reminderLine, sheliaDone, type Day, type DutyKey, type Panel } from '@/features/today/dayModel'
-import { DonePanel, RestPanel, WaitPanel } from '@/features/today/StatePanels'
+import { DonePanel, RestPanel } from '@/features/today/StatePanels'
 import { useSetupOptional } from '@/features/setup/SetupProvider'
 import { Link } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
@@ -34,7 +34,7 @@ const longDate = (date: string) =>
   new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${date}T05:00:00Z`))
 
 function Progress({ day, date }: { day: Day; date: string }) {
-  const counted = day.duties.filter((d) => d.state !== 'rest')
+  const counted = day.duties.filter((d) => d.state !== 'rest' && !d.optional)
   const done = counted.filter((d) => d.state === 'done').length
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -197,7 +197,7 @@ function AbsenDay({ date }: { date: string }) {
     if (!before) return
     const changed = day.duties.filter((d) => before[d.key] !== now[d.key])
     if (!changed.length) return
-    const counted = day.duties.filter((d) => d.state !== 'rest')
+    const counted = day.duties.filter((d) => d.state !== 'rest' && !d.optional)
     setSaid(`${changed.map((d) => `${d.label}: ${d.detail}`).join('. ')}. ${counted.filter((d) => d.state === 'done').length} dari ${counted.length} selesai.`)
   }, [dutyKey, settled]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -215,7 +215,6 @@ function AbsenDay({ date }: { date: string }) {
           login: <LoginPage />,
           shelia: needsSetup.shelia ? setupCard : token ? <SheliaCard {...shelia} offline={!online} visible={shown === 'shelia'} /> : null,
           log: needsSetup.log ? setupCard : <MagangHubCard onSentAt={onSentAt} onConnected={setMhConnected} onLogbook={setLb} visible={shown === 'log'} reloadKey={reloadKey} offline={!online} />,
-          wait: day.checkOutAt ? <WaitPanel since={day.checkInAt} at={day.checkOutAt} now={now} /> : null,
           done: <DonePanel duties={day.duties} peak={peak} />,
           rest: <RestPanel rest={day.rest} date={date} />,
         }} />

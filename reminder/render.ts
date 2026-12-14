@@ -29,12 +29,11 @@ function grid(slot: Slot, rows: Row[], ended: boolean): string {
   return `<pre>${lines.map((l) => l.trimEnd()).join('\n')}</pre>`
 }
 
-// What is still open per person: Shelia masuk in the morning; Shelia pulang and the log (MagangHub only,
-// the internal Logbook is not part of it) in the afternoon.
+// What is still open per person: Shelia masuk in the morning; the log (MagangHub only, the internal Logbook is not
+// part of it) in the afternoon. Check-out is optional, so nobody is named for it; the table still shows it.
 const open = (slot: Slot, r: Row): ('masuk' | 'pulang' | 'log')[] => slot === 'masuk'
   ? (r.shelia && !r.masuk ? ['masuk'] : [])
-  // Check-out is open only after a check-in: people on leave, sick or absent are never named for it.
-  : [...(r.shelia && r.masuk && !r.pulang ? ['pulang' as const] : []), ...(r.maganghub && !r.log ? ['log' as const] : [])]
+  : (r.maganghub && !r.log ? ['log' as const] : [])
 const missing = (slot: Slot, rows: Row[]) => rows.filter((r) => open(slot, r).length)
 const COL = { masuk: 'Shelia', pulang: 'Pulang', log: 'Log' }
 const VERB = { masuk: 'absen masuk', pulang: 'absen pulang', log: 'kirim log' }

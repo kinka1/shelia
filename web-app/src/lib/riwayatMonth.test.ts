@@ -11,18 +11,14 @@ const day = (r: ReturnType<typeof riwayatMonth>, d: number) => r.days[d - 1]
 
 describe('riwayatMonth', () => {
   it('a weekday with every duty done is Lengkap with four done marks', () => {
-    const r = run({ shelia: [inOut('2026-12-03')], logs: [log('2026-12-03')], lb: [lb('2026-12-03')] })
-    expect(day(r, 3)).toMatchObject({ kind: 'lengkap', marks: { masuk: 'done', log: 'done', logbook: 'done', pulang: 'done' } })
-    expect(day(r, 3).name).toBe('Kamis, 3 Desember. Lengkap. 4 dari 4 tugas.')
+    const r = run({ shelia: [inOut('2026-12-11')], logs: [log('2026-12-11')], lb: [lb('2026-12-11')] })
+    expect(day(r, 11)).toMatchObject({ kind: 'lengkap', marks: { masuk: 'done', log: 'done', logbook: 'done', pulang: 'done' } })
+    expect(day(r, 11).name).toBe('Jumat, 11 Desember. Lengkap. 3 dari 3 tugas.') // check-out is optional
   })
   it('a rejected log needs action and is listed', () => {
     const r = run({ shelia: [inOut('2026-12-10')], logs: [log('2026-12-10', 'REJECTED')] })
     expect(day(r, 10)).toMatchObject({ kind: 'tindakan', word: 'Log ditolak', marks: { log: 'rejected' } })
     expect(r.actions.map((d) => d.date)).toEqual(['2026-12-10'])
-  })
-  it('a past day with a check-in and no check-out needs action', () => {
-    const r = run({ shelia: [inOut('2026-12-09', { status: 'checked_in', check_out: null })], logs: [log('2026-12-09')] })
-    expect(day(r, 9)).toMatchObject({ kind: 'tindakan', word: 'Belum check-out', missedOut: true })
   })
   it('today with an open check-out is Hari ini, never an action', () => {
     const r = run({ shelia: [inOut(TODAY, { status: 'checked_in', check_out: null })] })
@@ -83,7 +79,20 @@ describe('riwayatMonth', () => {
       logs: [log('2026-12-01'), log('2026-12-02'), log('2026-12-03', 'REJECTED'), log(TODAY)],
     })
     expect(r.counts.workDays).toBe(10) // 1-4, 7-11 (9 past weekdays) + today complete
-    expect(r.counts.lengkap).toBe(2) // 1 and today
-    expect(r.actions.map((d) => d.date)).toEqual(['2026-12-03', '2026-12-02'])
+    expect(r.counts.lengkap).toBe(3) // 1, 2 (no check-out is fine) and today
+    expect(r.actions.map((d) => d.date)).toEqual(['2026-12-03'])
+  })
+})
+
+describe('optional check-out and the Logbook start', () => {
+  it('a day without a check-out is Lengkap and needs no action', () => {
+    const r = run({ shelia: [inOut('2026-12-09', { status: 'checked_in', check_out: null })], logs: [log('2026-12-09')] })
+    expect(day(r, 9).kind).toBe('lengkap')
+    expect(r.actions).toEqual([])
+  })
+  it('the Logbook is not due before 10 December 2026', () => {
+    const r = run({ shelia: [inOut('2026-12-09'), inOut('2026-12-10')], logs: [log('2026-12-09'), log('2026-12-10')], lb: [] })
+    expect(day(r, 9)).toMatchObject({ kind: 'lengkap', marks: { logbook: 'excused' } })
+    expect(day(r, 10)).toMatchObject({ kind: 'belum', marks: { logbook: 'missing' } })
   })
 })

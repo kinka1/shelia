@@ -44,9 +44,10 @@ type Shift = Record<string, unknown> | undefined
 const hm = (t: unknown) => (typeof t === 'string' && /^\d\d:\d\d/.test(t) ? t.slice(0, 5) : null)
 /** Reminder events from a shift: check-in closes, check-out opens, and check-out closes when the shift gives it.
  *  Extensions older than 1.2.7 ignore `tutup`. */
-export function remindSchedule(s: Shift): { masuk: string; pulang: string; tutup?: string } | null {
-  const masuk = hm(s?.check_in_end), pulang = hm(s?.check_out_start), tutup = hm(s?.check_out_end)
-  return masuk && pulang ? { masuk, pulang, ...(tutup && { tutup }) } : null
+// Check-out is optional: no "tutup" alarm before it closes (the extension clears it when absent); the soft "pulang" stays.
+export function remindSchedule(s: Shift): { masuk: string; pulang: string } | null {
+  const masuk = hm(s?.check_in_end), pulang = hm(s?.check_out_start)
+  return masuk && pulang ? { masuk, pulang } : null
 }
 /** Tell the reminder in the extension the shift times or today's status: times and flags only, never tokens. */
 export const extRemind = (m: { schedule?: object; status?: object }) => call({ type: 'remind', ...m }, 2000)

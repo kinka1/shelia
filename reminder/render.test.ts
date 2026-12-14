@@ -54,10 +54,10 @@ test('final', () => {
 
 test('libur', () => assert.equal(renderLibur('2026-11-18'), '🏖️ <b>Libur hari ini</b> · Rabu 18 Nov'))
 
-test('pulang is open only after a check-in: people on leave or absent are never named for check-out', () => {
-  const leave = r('Rina', { shelia: true }) // no check-in today
+test('check-out is optional: nobody is named for it; the Pulang column stays as information', () => {
   const out = r('Sari', { shelia: true, masuk: true }) // checked in, not out
-  assert.equal(renderNudge('pulang', [leave, out]), 'Masih belum: Sari (absen pulang)')
-  assert.match(renderTable('pulang', '2026-11-18', [leave, out]), /Belum: Sari \(Pulang\)$/)
-  assert.match(renderFinal('2026-11-18', [leave]), /Semua lengkap ✅$/)
+  assert.equal(renderNudge('pulang', [out]), null)
+  assert.match(renderTable('pulang', '2026-11-18', [out]), /Semua sudah ✅$/)
+  assert.match(renderTable('pulang', '2026-11-18', [out]), /Shelia  Log/)
+  assert.match(renderFinal('2026-11-18', [out]), /Semua lengkap ✅$/)
 })

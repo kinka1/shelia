@@ -1,24 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { DonePanel, RestPanel, WaitPanel, nextWorkDay } from './StatePanels'
+import { DonePanel, RestPanel, nextWorkDay } from './StatePanels'
 import type { Duty } from './dayModel'
 
-const at = (hm: string) => Date.parse(`2026-12-14T${hm}:00+07:00`)
 
 describe('state panels', () => {
-  it('WaitPanel: Tinggal pulang, when check-out opens, the minutes left and the ring', () => {
-    render(<WaitPanel since={at('08:00')} at={at('17:00')} now={at('16:42')} />)
-    expect(screen.getByRole('heading', { name: 'Tinggal pulang' })).toBeInTheDocument()
-    expect(screen.getByText('Absen pulang dibuka 17.00')).toBeInTheDocument()
-    expect(screen.getByText('18 menit lagi')).toBeInTheDocument()
-    expect(Number(screen.getByTestId('ring').dataset.fraction)).toBeCloseTo(0.967, 2)
-  })
-
-  it('WaitPanel says hours and minutes for a long wait', () => {
-    render(<WaitPanel since={at('08:00')} at={at('17:00')} now={at('13:30')} />)
-    expect(screen.getByText('3 jam 30 menit lagi')).toBeInTheDocument()
-  })
-
   it('DonePanel lists each duty with its time; the peak only when asked', () => {
     const duties: Duty[] = [{ key: 'masuk', label: 'Masuk', state: 'done', detail: 'Masuk 07.41' }, { key: 'log', label: 'Log harian', state: 'done', detail: 'Terkirim 13.05' }]
     const { container, rerender } = render(<DonePanel duties={duties} peak={false} />)

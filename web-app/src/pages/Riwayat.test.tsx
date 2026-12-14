@@ -39,16 +39,16 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); localStorage.clear(
 describe('Riwayat', () => {
   it('one state per day: the headline, the cell sentence and the word on problem days', async () => {
     stub(); ui()
-    expect(await screen.findByText('1 dari 11 hari kerja lengkap')).toBeInTheDocument()
-    expect(cell(3)).toHaveAccessibleName('Selasa, 3 November. Lengkap. 3 dari 3 tugas.')
+    expect(await screen.findByText('2 dari 11 hari kerja lengkap')).toBeInTheDocument()
+    expect(cell(3)).toHaveAccessibleName('Selasa, 3 November. Lengkap. 2 dari 2 tugas.')
     expect(cell(10)).toHaveTextContent('Log ditolak')
-    expect(cell(12)).toHaveTextContent('Belum check-out')
+    expect(cell(12)).toHaveAccessibleName(/Lengkap/) // no check-out is fine
     expect(cell(7)).toHaveAccessibleName(/Sabtu, 7 November\. Tidak dihitung\./)
   })
 
   it('the calendar is one Tab stop; arrow keys move the selected day', async () => {
     stub(); ui()
-    await screen.findByText('1 dari 11 hari kerja lengkap')
+    await screen.findByText('2 dari 11 hari kerja lengkap')
     const cells = within(grid()).getAllByRole('gridcell').filter((c) => c.tabIndex === 0)
     expect(cells).toHaveLength(1)
     expect(cells[0]).toHaveAccessibleName(/17 November/)
@@ -74,7 +74,7 @@ describe('Riwayat', () => {
     expect(detail).toHaveTextContent('Menunggu')
   })
 
-  it('Perlu tindakan: a rejected log offers Salin teks and Buka MagangHub; a missed check-out offers Salin and the HR line', async () => {
+  it('Perlu tindakan: a rejected log offers Salin teks and Buka MagangHub; a missing check-out is not listed', async () => {
     const writeText = vi.fn(async () => {})
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
     stub(); ui()
@@ -83,14 +83,13 @@ describe('Riwayat', () => {
     expect(within(card).getByRole('link', { name: 'Buka MagangHub' })).toHaveAttribute('href', 'https://monev.maganghub.kemnaker.go.id/')
     fireEvent.click(within(within(card).getByText(/Log 10 Nov ditolak/).parentElement!).getByRole('button', { name: 'Salin teks' }))
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Aktivitas 2026-11-10')))
-    expect(within(card).getByText(/Belum check-out 12 Nov/)).toBeInTheDocument()
-    expect(within(card).getByText('Ajukan koreksi lewat aplikasi Shelia atau HR.')).toBeInTheDocument()
+    expect(within(card).queryByText(/check-out/)).toBeNull()
   })
 
   it('Sorot: a summary item dims the days that do not match', async () => {
     stub(); ui()
-    await screen.findByText('1 dari 11 hari kerja lengkap')
-    const t = screen.getByRole('button', { name: /Perlu tindakan 2/ })
+    await screen.findByText('2 dari 11 hari kerja lengkap')
+    const t = screen.getByRole('button', { name: /Perlu tindakan 1/ })
     fireEvent.click(t)
     expect(t).toHaveAttribute('aria-pressed', 'true')
     expect(cell(10)).not.toHaveAttribute('data-dim')
@@ -124,7 +123,7 @@ describe('Riwayat', () => {
     expect(cell(3)).toHaveAccessibleName(/Lengkap/)
     fail = false
     fireEvent.click(screen.getByRole('button', { name: 'Coba lagi' }))
-    expect(await screen.findByText('1 dari 11 hari kerja lengkap')).toBeInTheDocument()
+    expect(await screen.findByText('2 dari 11 hari kerja lengkap')).toBeInTheDocument()
   })
 
   it('not connected: says what to connect, with a link to Hari ini', async () => {
