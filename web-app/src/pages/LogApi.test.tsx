@@ -21,6 +21,15 @@ beforeEach(async () => {
 })
 
 describe('LogApi', () => {
+  it('counts a 200 answer with status error (the Logbook refusing) as a failure, in the header and the Gagal filter', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json({ status: 'error', message: 'PIN salah' })))
+    await act(async () => { await loggedFetch('https://script.google.com/macros/s/X/exec', { action: 'Cek logbook hari ini', method: 'POST' }) })
+    render(<LogApi />)
+    expect(screen.getByText('4 panggilan di sesi ini · 2 gagal')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Gagal (2)' }))
+    expect(screen.getByRole('button', { name: /Cek logbook hari ini/ })).toBeInTheDocument()
+  })
+
   it('groups entries by action with a time label and shows the header', () => {
     render(<LogApi />)
     expect(screen.getByText(/^Absen masuk · \d\d:\d\d$/)).toBeInTheDocument()

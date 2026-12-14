@@ -1,5 +1,5 @@
 import { StatusPill } from '@/features/shelia/Sessions'
-import { groupEntries, type LogEntry } from '@/lib/apiLog'
+import { groupEntries, isBad, type LogEntry } from '@/lib/apiLog'
 import { wib } from '@/lib/time'
 
 const METHOD: Record<string, string> = {
@@ -20,7 +20,7 @@ export function LogList({ entries, selectedId, onSelect }: {
           </h3>
           <ul>
             {g.entries.map((e) => {
-              const bad = e.status === null || e.status >= 400
+              const bad = isBad(e)
               return (
                 <li key={e.id}>
                   <button

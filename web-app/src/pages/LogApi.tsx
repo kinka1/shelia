@@ -3,9 +3,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { LogDetail } from '@/features/log/LogDetail'
 import { LogList } from '@/features/log/LogList'
-import { clearLog, useApiLog, type LogEntry } from '@/lib/apiLog'
+import { clearLog, isBad, useApiLog } from '@/lib/apiLog'
 
-const isBad = (e: LogEntry) => e.status === null || e.status >= 400
 
 function Seg<T extends string>({ label, value, onChange, options }: {
   label: string; value: T; onChange: (v: T) => void; options: [T, string][]

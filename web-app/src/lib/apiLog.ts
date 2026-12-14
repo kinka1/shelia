@@ -107,3 +107,6 @@ export function explain(e: LogEntry): { bad: boolean; title: string; text: strin
   const code = typeof b.error_code === 'string' ? ` (${b.error_code})` : ''
   return { bad: true, title, text: `${msg || 'Permintaan ditolak.'}${code}` }
 }
+
+/** One failure rule for the list, the filter and the count: whatever explain() calls bad. */
+export const isBad = (e: LogEntry): boolean => explain(e).bad
