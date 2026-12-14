@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { act } from 'react'
+import { toast, Toaster } from 'sonner'
 import UbahAbsen from './UbahAbsen'
 import { saveSession } from '@/lib/shelia'
 import { SessionProvider } from '@/features/session/SessionProvider'
@@ -11,6 +13,10 @@ const ROWS = [
     check_in_record: { check_in_time: '2026-11-18T01:40:00.000000Z' }, check_out_record: null },
   { id: 'u2', attendance_date: '2026-11-18 00:00:00', status: 'absent', employee: { full_name: 'Sari' },
     check_in_record: null, check_out_record: null },
+  { id: 'u3', attendance_date: '2026-11-18 00:00:00', status: 'checked_in', employee: { full_name: 'Rina' },
+    check_in_record: { check_in_time: '2026-11-18T00:50:00.000000Z' }, check_out_record: null, needs_hr_review: true, hr_review_status: 'pending' },
+  { id: 'u4', attendance_date: '2026-11-18 00:00:00', status: 'checked_in', employee: { full_name: 'Andi', nik: '777' },
+    check_in_record: { check_in_time: '2026-11-18T00:55:00.000000Z' }, check_out_record: null },
 ]
 
 function stub(patch: () => Response = () => json({ status: 'success', data: {} }), roles: string[] = []) {
@@ -21,8 +27,11 @@ function stub(patch: () => Response = () => json({ status: 'success', data: {} }
   return f
 }
 const lists = (f: ReturnType<typeof stub>) => f.mock.calls.filter(([u]) => String(u).endsWith('/admin/attendances'))
+const Where = () => <p data-testid="where">{useLocation().search}</p>
 const ui = () => render(
   <MemoryRouter initialEntries={['/ubah-absen']}>
+    <Toaster />
+    <Where />
     <SessionProvider>
       <Routes>
         <Route path="/" element={<p>HOME</p>} />
@@ -35,42 +44,110 @@ const open = async (name: string) => {
   fireEvent.click(await screen.findByRole('button', { name: `Ubah absen ${name}` }))
   return screen.findByRole('dialog')
 }
+const body = (f: ReturnType<typeof stub>, i = -1) => JSON.parse(lists(f).at(i)![1]!.body as string)
+const patches = (f: ReturnType<typeof stub>) => f.mock.calls.filter(([, i]) => i?.method === 'PATCH')
+/** Edit Budi to 07.55 on time and press Simpan; the save is then held. */
+async function saveBudi() {
+  const d = await open('Budi')
+  fireEvent.change(within(d).getByLabelText('Jam masuk'), { target: { value: '07:55' } })
+  fireEvent.click(within(d).getByRole('radio', { name: 'Tepat waktu' }))
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], now: new Date('2026-11-18T03:00:00Z') })
+  fireEvent.click(within(d).getByRole('button', { name: 'Simpan' }))
+}
+const pass = async (ms: number) => {
+  await act(async () => { vi.advanceTimersByTime(ms) })
+  vi.useRealTimers()
+}
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-11-18T03:00:00Z'))
-  saveSession('tok', { full_name: 'Andi', role_name: 'Superadmin' })
+  saveSession('tok', { full_name: 'Andi', role_name: 'Superadmin', nik: '777' })
+  toast.dismiss()
 })
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); localStorage.clear() })
 
 describe('UbahAbsen', () => {
-  it("lists today's attendance", async () => {
+  it('lists with labels and times', async () => {
     const f = stub()
     ui()
-    const row = (await screen.findByText('Budi')).closest('tr')!
-    expect(within(row).getByText('08:40')).toBeInTheDocument()
-    expect(within(row).getByText('late')).toBeInTheDocument()
-    expect(JSON.parse(lists(f)[0][1]!.body as string).start_date).toBe('2026-11-18')
+    const budi = (await screen.findByText('Budi')).closest('tr')!
+    expect(within(budi).getByText('08.40')).toBeInTheDocument()
+    expect(within(budi).getByText('Terlambat')).toBeInTheDocument()
+    const sari = screen.getByText('Sari').closest('tr')!
+    expect(within(sari).getByText('Belum masuk')).toBeInTheDocument()
+    expect(within(sari).getByText('Tidak hadir')).toBeInTheDocument()
+    expect(body(f, 0)).toMatchObject({ start_date: '2026-11-18', end_date: '2026-11-18' })
   })
 
-  it('a row without check-in shows a dash and prefills 08:00', async () => {
+  it('status chips count and filter, and the URL keeps them', async () => {
     stub()
     ui()
-    const row = (await screen.findByText('Sari')).closest('tr')!
-    expect(within(row).getAllByText('–').length).toBeGreaterThan(0)
-    const d = await open('Sari')
-    expect(within(d).getByLabelText('Jam masuk')).toHaveValue('2026-11-18T08:00')
+    await screen.findByText('Budi')
+    fireEvent.click(screen.getByRole('button', { name: 'Terlambat 1' }))
+    expect(screen.getByText('Budi')).toBeInTheDocument()
+    expect(screen.queryByText('Sari')).toBeNull()
+    expect(screen.getByTestId('where')).toHaveTextContent('status=terlambat')
+    expect(screen.getByRole('button', { name: 'Direview HR 1' })).toBeInTheDocument()
   })
 
-  it('a status outside the four allowed ones is never saved silently: Status starts empty and Simpan waits', async () => {
+  it('Kemarin loads yesterday and 7 hari loads the week with a date column', async () => {
+    const f = stub()
+    ui()
+    await screen.findByText('Budi')
+    fireEvent.click(screen.getByRole('button', { name: 'Kemarin' }))
+    await waitFor(() => expect(body(f)).toMatchObject({ start_date: '2026-11-17', end_date: '2026-11-17' }))
+    fireEvent.click(screen.getByRole('button', { name: '7 hari' }))
+    await waitFor(() => expect(body(f)).toMatchObject({ start_date: '2026-11-11', end_date: '2026-11-17' }))
+    expect(await screen.findByRole('columnheader', { name: 'Tanggal' })).toBeInTheDocument()
+  })
+
+  it('locks HR review and own rows before saving', async () => {
     stub()
     ui()
-    const d = await open('Sari') // status "absent"
-    expect(within(d).getByText(/Status sekarang: absent/)).toBeInTheDocument()
-    expect(within(d).getByLabelText('Status')).toHaveValue('')
-    expect(within(d).getByRole('button', { name: 'Simpan' })).toBeDisabled()
-    fireEvent.change(within(d).getByLabelText('Status'), { target: { value: 'checked_in' } })
-    expect(within(d).getByRole('button', { name: 'Simpan' })).toBeEnabled()
+    expect(await screen.findByRole('button', { name: 'Ubah absen Rina' })).toBeDisabled()
+    expect(within(screen.getByText('Rina').closest('tr')!).getAllByText('Direview HR').length).toBeGreaterThan(0)
+    expect(screen.getByRole('button', { name: 'Ubah absen Andi' })).toBeDisabled()
+    expect(within(screen.getByText('Andi').closest('tr')!).getByText('Absen Anda')).toBeInTheDocument()
+  })
+
+  it('a save waits 10 s; Batalkan sends nothing', async () => {
+    const f = stub()
+    ui()
+    await saveBudi()
+    expect(patches(f)).toHaveLength(0)
+    await act(async () => { vi.advanceTimersByTime(100) }) // the toast renders on a short timer
+    fireEvent.click(screen.getByRole('button', { name: 'Batalkan' }))
+    await pass(11_000)
+    expect(patches(f)).toHaveLength(0)
+    expect(screen.getByRole('button', { name: 'Ubah absen Budi' })).toBeEnabled()
+  })
+
+  it('a save sends after 10 s, keeps the record family and updates the row in place', async () => {
+    const f = stub()
+    ui()
+    await saveBudi()
+    expect(screen.getByRole('button', { name: 'Ubah absen Budi' })).toBeDisabled() // held: cannot be opened again
+    await pass(10_000)
+    await waitFor(() => expect(patches(f)).toHaveLength(1))
+    expect(String(patches(f)[0][0])).toMatch(/\/v2\/attendance\/admin\/u1\/check-in$/)
+    expect(JSON.parse(patches(f)[0][1]!.body as string)).toEqual({ check_in_time: '2026-11-18 07:55', status: 'checked_in' })
+    const budi = screen.getByRole('cell', { name: 'Budi' }).closest('tr')!
+    expect(await within(budi).findByText('07.55')).toBeInTheDocument()
+    expect(within(budi).getByText(/Diubah \d\d\.\d\d oleh Anda/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cari Budi' })).toBeInTheDocument() // Terakhir diubah
+    expect(lists(f)).toHaveLength(1)
+  })
+
+  it('a refusal shows on the row with Ubah lagi', async () => {
+    const f = stub(() => json({ status: 'error', message: 'Jam masuk tidak valid', error_code: 'ERR-VAL-001' }, 422))
+    ui()
+    await saveBudi()
+    await pass(10_000)
+    const budi = screen.getByText('Budi').closest('tr')!
+    expect(await within(budi).findByText(/Jam masuk tidak valid/)).toBeInTheDocument()
+    expect(within(budi).getByRole('button', { name: 'Ubah lagi' })).toBeInTheDocument()
+    expect(lists(f)).toHaveLength(1)
   })
 
   it('rows of the previous date cannot be edited while the new date loads', async () => {
@@ -87,7 +164,7 @@ describe('UbahAbsen', () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => String(url).startsWith('/api/me/access') ? json({ data: { roles: [] } })
       : json({ data: { data: ROWS, meta: { total: 140 } } })))
     ui()
-    expect(await screen.findByText(/Menampilkan 2 dari 140/)).toBeInTheDocument()
+    expect(await screen.findByText(/Menampilkan 4 dari 140/)).toBeInTheDocument()
   })
 
   it('an expired session during the access check sends home (no useless retry)', async () => {
@@ -109,30 +186,6 @@ describe('UbahAbsen', () => {
     fail = false
     fireEvent.click(screen.getByRole('button', { name: 'Coba lagi' }))
     expect(await screen.findByText('Budi')).toBeInTheDocument()
-  })
-
-  it('saving sends the edit and reloads', async () => {
-    const f = stub()
-    ui()
-    const d = await open('Budi')
-    expect(within(d).getByLabelText('Jam masuk')).toHaveValue('2026-11-18T08:40')
-    fireEvent.change(within(d).getByLabelText('Jam masuk'), { target: { value: '2026-11-18T07:55' } })
-    fireEvent.change(within(d).getByLabelText('Status'), { target: { value: 'checked_in' } })
-    fireEvent.click(within(d).getByRole('button', { name: 'Simpan' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    const patch = f.mock.calls.find(([, i]) => i?.method === 'PATCH')!
-    expect(String(patch[0])).toMatch(/\/v2\/attendance\/admin\/u1\/check-in$/)
-    expect(JSON.parse(patch[1]!.body as string)).toEqual({ check_in_time: '2026-11-18 07:55', status: 'checked_in' })
-    await waitFor(() => expect(lists(f).length).toBe(2))
-  })
-
-  it('a refused save keeps the dialog open', async () => {
-    stub(() => json({ status: 'error', message: 'Tidak boleh', error_code: 'ERR-HR-043' }, 403))
-    ui()
-    const d = await open('Budi')
-    fireEvent.click(within(d).getByRole('button', { name: 'Simpan' }))
-    expect(await within(d).findByRole('alert')).toHaveTextContent('ERR-HR-043')
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
   it('a non-Superadmin is sent home', async () => {
