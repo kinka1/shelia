@@ -19,6 +19,13 @@ describe('sheliaApi', () => {
     expect(init.body).toBe('{"a":1}')
   })
 
+  it('adds extra headers such as Idempotency-Key', async () => {
+    const f = vi.fn().mockResolvedValue(reply({ data: 1 }))
+    vi.stubGlobal('fetch', f)
+    await sheliaApi('/x', { method: 'POST', headers: { 'Idempotency-Key': 'k1' }, action: 'T' })
+    expect(f.mock.calls[0][1].headers).toMatchObject({ 'Idempotency-Key': 'k1', Accept: 'application/json' })
+  })
+
   it('throws ApiError with the server code', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply({ status: 'error', message: 'M', error_code: 'E' }, 200)))
     await expect(sheliaApi('/x', { action: 'T' })).rejects.toMatchObject({ message: 'M', code: 'E' })

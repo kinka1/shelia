@@ -39,7 +39,9 @@ Phoenix still uses both, so every face-site check-in fails.
 ## Builder's calls
 - The queue lives in `useToday` (the page keeps it mounted), so polling and the verdict toast work while the
   Shelia panel is hidden.
-- Polling stops after 30 minutes of `pending` with no change (the backend's own deadline moves it to HR).
+- Polling runs for as long as the check is `pending` and the page is open: the backend's own 30-minute deadline
+  moves a stuck check to `hr_review`, which ends the wait.
+- The 3-step indicator is gone with the token; the submit button always shows and asks for the selfie first.
 - A failed status read keeps the last known check and tries again on the next tick.
 
 ## Tests

@@ -85,7 +85,7 @@ function AbsenDay({ date }: { date: string }) {
   // Telegram's "Log" is the MagangHub log only; the internal Logbook stays in the Chrome reminder (`log` above).
   useRemindReport({ date, sheliaToken: token, sheliaName: employee?.full_name, sheliaToday: shelia.today, mhConnected, log: !!sentAt })
 
-  const day = dayModel({ date, now, holiday: !!me?.holiday, shelia: { loggedIn: !!token, today: shelia.today, failed: !!shelia.error && !shelia.today }, mh: { connected: mhConnected, sentAt: sentAt?.replace(':', '.') ?? null }, lb })
+  const day = dayModel({ date, now, holiday: !!me?.holiday, shelia: { loggedIn: !!token, today: shelia.today, failed: !!shelia.error && !shelia.today, check: shelia.check }, mh: { connected: mhConnected, sentAt: sentAt?.replace(':', '.') ?? null }, lb })
   // No badge on a weekend or holiday, and none until today's status has loaded.
   usePublishDayOpen(day.ready && !(day.rest && day.rest.kind !== 'leave') ? day.open : null, date)
   // Settled: Shelia loaded, MagangHub answered, Logbook not checking. Before that, changes are only the page loading.

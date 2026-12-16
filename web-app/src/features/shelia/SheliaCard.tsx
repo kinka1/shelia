@@ -1,22 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
-import { AlertTriangle, CheckCircle2 } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, LoaderCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { Skeleton } from '@/components/ui/skeleton'
-import {
-  RELOAD_CODES, buildAttendForm, currentStep, fmtMeters, fmtTime, shiftLabel, successText, tokenUsable,
-  type TimedToken,
-} from '@/lib/attendance'
+import { RELOAD_CODES, buildAttendForm, fmtMeters, fmtTime, shiftLabel, successText } from '@/lib/attendance'
+import { waitLines, type FaceCheck } from '@/lib/faceQueue'
 import { errorText, sheliaApi, type ApiError } from '@/lib/shelia'
 import { extRemind, remindSchedule } from '@/lib/extension'
 import { CameraCapture } from './CameraCapture'
 import { SessionNotes } from './Sessions'
 import type { useToday } from './useToday'
 
-const STEPS = ['1 · Shift dipilih', '2 · Foto wajah', '3 · Kirim']
 const hhmm = (t: unknown) => (typeof t === 'string' ? t.slice(0, 5) : '?')
 
 /** Sudah absen masuk hari ini: bagian Shelia dianggap selesai dan dilipat. */
@@ -32,12 +29,13 @@ function Note({ tone, children }: { tone: 'warning' | 'destructive' | 'info'; ch
   )
 }
 
-export function SheliaCard({ today, shifts, loading, reload, error, offline = false, visible = true }: ReturnType<typeof useToday> & { offline?: boolean; visible?: boolean }) {
+const photoName = (p: Blob) => (p instanceof File && p.name ? p.name : p.type === 'image/png' ? 'selfie.png' : 'selfie.jpg')
+
+export function SheliaCard({ today, shifts, loading, reload, error, check = null, setCheck = () => {}, offline = false, visible = true }:
+  Omit<ReturnType<typeof useToday>, 'check' | 'setCheck'> & { check?: FaceCheck | null; setCheck?: (c: FaceCheck | null) => void; offline?: boolean; visible?: boolean }) {
   const [shiftId, setShiftId] = useState('')
   const [reason, setReason] = useState('')
   const [photo, setPhoto] = useState<Blob | null>(null)
-  const [faceToken, setFaceToken] = useState<TimedToken | null>(null)
-  const [bypass, setBypass] = useState<TimedToken | null>(null)
   const [busy, setBusy] = useState('')
   const [formError, setFormError] = useState('')
 
@@ -52,11 +50,37 @@ export function SheliaCard({ today, shifts, loading, reload, error, offline = fa
   const faceOn = today?.setup?.face_enrolled === true
   const faceBroken = today?.setup?.face_enrolled === false
   const needShift = isIn && shifts.length > 0
-  const now = Date.now()
-  const activeBypass = faceOn && bypass && tokenUsable(bypass, now) ? bypass : null
   const blockedOutside = !!today?.is_outside_location && today?.allow_outside_site === false
-  const step = currentStep({ needShift, shiftId, faceOn, hasPhoto: !!photo, faceToken, now })
+  // One key per selfie: a double tap or a retry of the same send writes once (Shelia's Idempotency-Key).
+  const idem = useMemo(() => crypto.randomUUID(), [photo]) // eslint-disable-line react-hooks/exhaustive-deps
   const recent: string[] = today?.required_note && Array.isArray(today.recent_reasons) ? today.recent_reasons.filter(Boolean).map(String) : []
+
+  /** Sends a clock; on a face site the answer holds a queued face check, tracked until its verdict. */
+  async function send(clockIn: boolean, extra: { photo?: Blob; bypassToken?: string; reason?: string }) {
+    setBusy(extra.bypassToken ? 'Mengirim…' : clockIn ? 'Mengirim check-in…' : 'Mengirim check-out…')
+    try {
+      const res = await sheliaApi(`/v2/attendance/${clockIn ? 'check-in' : 'check-out'}`, {
+        method: 'POST', action: clockIn ? 'Absen masuk' : 'Absen pulang', headers: { 'Idempotency-Key': idem },
+        form: buildAttendForm({
+          isIn: clockIn, shiftId: clockIn && needShift ? shiftId : undefined, attendanceId: today.active_session?.attendance_id,
+          reason: extra.reason, bypassToken: extra.bypassToken, photo: extra.photo, photoName: extra.photo && photoName(extra.photo),
+        }),
+      })
+      setPhoto(null); setReason('')
+      const fc: FaceCheck | undefined = res?.data?.face_check
+      if (fc && (fc.status === 'pending' || fc.status === 'retake_needed')) return setCheck(fc)
+      setCheck(null)
+      toast.success(successText(clockIn, res))
+      await reload()
+    } catch (err) {
+      const e2 = err as ApiError
+      if (e2.status === 401) return
+      setFormError(errorText(e2))
+      if (e2.code && RELOAD_CODES.has(e2.code)) void reload()
+    } finally {
+      setBusy('')
+    }
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -65,53 +89,8 @@ export function SheliaCard({ today, shifts, loading, reload, error, offline = fa
     if (needShift && !shiftId) return setFormError('Pilih shift dulu.')
     const r = reason.trim()
     if (today.required_note && (r.length < 10 || r.length > 255)) return setFormError('Alasan wajib diisi, 10 sampai 255 karakter.')
-    if (faceOn && !photo && (activeBypass || !tokenUsable(faceToken, Date.now()))) return setFormError('Ambil foto wajah dulu.')
-
-    try {
-      let ft = faceToken
-      if (faceOn && !activeBypass && !tokenUsable(ft, Date.now())) {
-        setBusy('Memverifikasi wajah…')
-        const form = new FormData()
-        form.append('file_photo', photo!, photo instanceof File && photo.name ? photo.name : photo!.type === 'image/png' ? 'selfie.png' : 'selfie.jpg')
-        try {
-          const res = await sheliaApi('/v2/attendance/face/verify', { method: 'POST', form, action: 'Verifikasi wajah' })
-          const exp = Date.parse(res.data?.expires_at)
-          ft = { token: res.data?.face_token, expiresAt: Number.isFinite(exp) ? exp : Date.now() + 9 * 60 * 1000 }
-          setFaceToken(ft)
-        } catch (err) {
-          const m = (err as ApiError).meta
-          if (m?.bypass_allowed && m?.bypass_token) {
-            const exp = Date.parse(m.bypass_expires_at)
-            setBypass({ token: m.bypass_token, expiresAt: Number.isFinite(exp) ? exp : Date.now() + 25 * 60 * 1000 })
-          }
-          throw err
-        }
-      }
-      setBusy(isIn ? 'Mengirim check-in…' : 'Mengirim check-out…')
-      const res = await sheliaApi(`/v2/attendance/${isIn ? 'check-in' : 'check-out'}`, {
-        method: 'POST',
-        action: isIn ? 'Absen masuk' : 'Absen pulang',
-        form: buildAttendForm({
-          isIn, shiftId: needShift ? shiftId : undefined, attendanceId: today.active_session?.attendance_id,
-          reason: today.required_note ? r : undefined,
-          faceToken: faceOn && !activeBypass ? ft?.token : undefined,
-          bypassToken: activeBypass?.token, photo: photo ?? undefined,
-          photoName: photo instanceof File && photo.name ? photo.name : photo?.type === 'image/png' ? 'selfie.png' : 'selfie.jpg',
-        }),
-      })
-      // face_token sekali pakai; check-out butuh verifikasi wajah baru.
-      setFaceToken(null); setBypass(null); setPhoto(null); setReason('')
-      toast.success(successText(isIn, res))
-      await reload()
-    } catch (err) {
-      const e2 = err as ApiError
-      if (e2.status === 401) return
-      if (e2.code === 'ERR-HR-028') setFaceToken(null)
-      setFormError(errorText(e2))
-      if (e2.code && RELOAD_CODES.has(e2.code)) void reload()
-    } finally {
-      setBusy('')
-    }
+    if (faceOn && !photo) return setFormError('Ambil foto wajah dulu.')
+    await send(isIn, { photo: photo ?? undefined, reason: today.required_note ? r : undefined })
   }
 
   const shift = shifts.find((x) => x.id === shiftId)
@@ -162,19 +141,34 @@ export function SheliaCard({ today, shifts, loading, reload, error, offline = fa
               </Note>
             )}
             {faceBroken && <Note tone="destructive">Foto wajah di HRIS belum ada atau tidak bisa dipakai. Perbarui foto profil di HRIS agar bisa absen.</Note>}
-            {canAttend && (
+            {check && (
+              <div className="space-y-3">
+                {check.status === 'pending' ? (
+                  <div role="status" className="space-y-1 rounded-md bg-info/10 px-3 py-2 text-label text-info-ink">
+                    <p className="flex items-center gap-2 font-semibold"><LoaderCircle className="size-4 animate-spin" aria-hidden />Memverifikasi wajah…</p>
+                    {waitLines(check).length > 0 && <p className="tabular-nums">{waitLines(check).join(' · ')}</p>}
+                    <p>Halaman boleh ditutup; hasilnya muncul saat dibuka lagi.</p>
+                  </div>
+                ) : (<>
+                  <Note tone="warning">
+                    <p>Wajah belum cocok. Ambil foto ulang.</p>
+                    <p>Sisa percobaan hari ini: {check.attempts_remaining}</p>
+                  </Note>
+                  {visible && <CameraCapture photo={photo} onPhoto={setPhoto} onError={setFormError} />}
+                  {formError && <Note tone="destructive">{formError}</Note>}
+                  <Button type="button" className="w-full" disabled={!photo || !!busy || offline}
+                    onClick={() => { setFormError(''); void send(check.kind === 'check_in', { photo: photo! }) }}>{busy || 'Kirim foto ulang'}</Button>
+                  {check.bypass_allowed && check.bypass_token && (
+                    <Button type="button" variant="outline" className="w-full" disabled={!!busy || offline}
+                      onClick={() => { setFormError(''); void send(check.kind === 'check_in', { bypassToken: check.bypass_token!, photo: photo ?? undefined }) }}>
+                      Absen tanpa verifikasi wajah (ditinjau HR)
+                    </Button>
+                  )}
+                </>)}
+              </div>
+            )}
+            {canAttend && !check && (
               <form onSubmit={submit} className="space-y-3">
-                <ol className="mb-4 grid grid-cols-3 gap-2 text-xs">
-                  {STEPS.map((label, i) => {
-                    const n = i + 1
-                    const tone = n < step ? 'border-success text-success-ink' : n === step ? 'border-primary font-semibold text-primary-ink' : 'border-border text-muted-foreground'
-                    return (
-                      <li key={label} aria-current={n === step ? 'step' : undefined} className={`border-t-[3px] pt-1.5 ${tone}`}>
-                        {label}
-                      </li>
-                    )
-                  })}
-                </ol>
                 {needShift && shifts.length > 1 && (
                   <div className="space-y-1">
                     <Label className="text-xs font-semibold text-muted-foreground">Shift</Label>
@@ -198,12 +192,11 @@ export function SheliaCard({ today, shifts, loading, reload, error, offline = fa
                   </div>
                 )}
                 {blockedOutside && <Note tone="destructive">Koordinat absen berada di luar area site ({fmtMeters(today.distance_meters)}), dan site ini tidak mengizinkan absen dari luar area.</Note>}
-                {activeBypass && <Note tone="info">Verifikasi wajah gagal 3 kali. Absen tetap bisa dikirim dengan foto ini, tetapi akan diperiksa HR.</Note>}
                 {formError && <Note tone="destructive">{formError}</Note>}
-                {step === 3 && (
+                {(
                   <div className="max-md:sticky max-md:bottom-[calc(4rem+env(safe-area-inset-bottom))] max-md:z-10 max-md:-mx-5 max-md:border-t max-md:bg-card max-md:px-5 max-md:py-3">
                   <Button type="submit" className="w-full" disabled={!!busy || blockedOutside || faceBroken || offline}>
-                    {busy || (isIn ? 'Check-in' : 'Check-out') + (activeBypass ? ' (HR review)' : '')}
+                    {busy || (isIn ? 'Check-in' : 'Check-out')}
                   </Button>
                   </div>
                 )}

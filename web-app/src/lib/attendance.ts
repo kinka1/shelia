@@ -16,21 +16,9 @@ export const RELOAD_CODES = new Set([
   'ERR-HR-019', 'ERR-HR-074', 'ERR-HR-075', 'ERR-HR-020', 'ERR-HR-041', 'ERR-HR-076', 'ERR-HR-027',
 ])
 
-export interface TimedToken { token: string; expiresAt: number }
-
-export const tokenUsable = (t: TimedToken | null, now: number): boolean => !!t && t.expiresAt - now > 15_000
-
-export function currentStep(a: {
-  needShift: boolean; shiftId: string; faceOn: boolean; hasPhoto: boolean; faceToken: TimedToken | null; now: number
-}): 1 | 2 | 3 {
-  if (a.needShift && !a.shiftId) return 1
-  if (a.faceOn && !a.hasPhoto && !tokenUsable(a.faceToken, a.now)) return 2
-  return 3
-}
-
 export function buildAttendForm(a: {
   isIn: boolean; shiftId?: string; attendanceId?: string; reason?: string
-  faceToken?: string; bypassToken?: string; photo?: Blob; photoName?: string
+  bypassToken?: string; photo?: Blob; photoName?: string
 }): FormData {
   const f = new FormData()
   const at = jitter({ lat: CONFIG.LAT, lng: CONFIG.LNG })
@@ -40,12 +28,9 @@ export function buildAttendForm(a: {
   if (a.shiftId) f.append('shift_id', a.shiftId)
   if (!a.isIn && a.attendanceId) f.append('attendance_id', a.attendanceId)
   if (a.reason) f.append('reason', a.reason)
-  if (a.bypassToken && a.photo) {
-    f.append('face_bypass_token', a.bypassToken)
-    f.append('file_photo', a.photo, a.photoName)
-  } else if (a.faceToken) {
-    f.append('face_token', a.faceToken)
-  }
+  // The face queue: the selfie opens (or retakes) a face check; a bypass token settles a waiting one for HR.
+  if (a.bypassToken) f.append('face_bypass_token', a.bypassToken)
+  if (a.photo) f.append('file_photo', a.photo, a.photoName)
   return f
 }
 

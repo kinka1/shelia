@@ -17,7 +17,7 @@ beforeEach(async () => {
   ]
   vi.stubGlobal('fetch', vi.fn(async () => answers.shift() ?? json({ data: 2 })))
   await act(async () => {
-    await loggedFetch('/api/v2/attendance/face/verify', { action: 'Absen masuk', method: 'POST' })
+    await loggedFetch('/api/v2/attendance/user/today', { action: 'Absen masuk', method: 'POST' })
     await loggedFetch('/api/v2/attendance/check-in', { action: 'Absen masuk', method: 'POST', body: JSON.stringify({ username: '2024110012' }) })
     await loggedFetch('/maganghub-api/v1/daily-logs?page=1', { action: 'Riwayat' })
   })
@@ -57,9 +57,9 @@ describe('Log API', () => {
 
   it('a new call never changes the open detail; when a call is picked, new calls wait behind a pill', async () => {
     ui()
-    fireEvent.click(screen.getByRole('button', { name: /Verifikasi wajah/ }))
+    fireEvent.click(screen.getByRole('button', { name: /verifikasi wajah/ }))
     await act(async () => { await loggedFetch('/api/y', { action: 'Baru' }) })
-    expect(within(detail()).getByRole('heading', { name: 'Verifikasi wajah' })).toBeInTheDocument()
+    expect(within(detail()).getByRole('heading', { name: 'Status verifikasi wajah' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Baru/ })).toBeNull() // held back: nothing moves above the reader
     fireEvent.click(screen.getByRole('button', { name: '1 panggilan baru' }))
     expect(screen.getByRole('button', { name: /^Baru/ })).toBeInTheDocument()
@@ -93,8 +93,8 @@ describe('Log API', () => {
     window.matchMedia = ((q: string) => ({ matches: q === '(max-width: 767px)', addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
     ui()
     expect(screen.queryByRole('region', { name: /Detail panggilan/ })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: /Verifikasi wajah/ }))
-    expect(within(detail()).getByRole('heading', { name: 'Verifikasi wajah' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /verifikasi wajah/ }))
+    expect(within(detail()).getByRole('heading', { name: 'Status verifikasi wajah' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Kembali ke daftar' }))
     expect(screen.getAllByTestId('log-row').length).toBe(3)
   })

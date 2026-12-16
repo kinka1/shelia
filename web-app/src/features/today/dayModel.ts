@@ -10,7 +10,7 @@ export type Duty = { key: DutyKey; label: string; state: DutyState; detail: stri
 export type Panel = 'login' | 'shelia' | 'log' | 'done' | 'rest'
 export type DayInput = {
   date: string; now: number; holiday: boolean
-  shelia: { loggedIn: boolean; today: any | null; failed?: boolean }
+  shelia: { loggedIn: boolean; today: any | null; failed?: boolean; check?: { kind: string; status: string } | null }
   mh: { connected: boolean; sentAt: string | null }
   lb: { connected: boolean; sent: boolean; error: boolean }
 }
@@ -57,13 +57,18 @@ export function dayModel(i: DayInput): Day {
   // Logged in but today not loaded: say so, never guess "Belum masuk" for someone who may be checked in.
   const unknown: Pick<Duty, 'state' | 'detail'> | null = i.shelia.loggedIn && !t
     ? (i.shelia.failed ? { state: 'problem', detail: 'Status belum dimuat' } : { state: 'later', detail: 'Memuat…' }) : null
+  // A clock held for its face check is not recorded yet: waiting, or a retake to take.
+  const held = (kind: string): Pick<Duty, 'state' | 'detail'> | null => i.shelia.check?.kind !== kind ? null
+    : i.shelia.check.status === 'retake_needed' ? { state: 'open', detail: 'Perlu foto ulang' } : { state: 'later', detail: 'Menunggu verifikasi wajah' }
   const masuk: Duty = !i.shelia.loggedIn ? { key: 'masuk', label: 'Masuk', state: 'problem', detail: 'Perlu login' }
     : unknown ? { key: 'masuk', label: 'Masuk', ...unknown }
+    : held('check_in') ? { key: 'masuk', label: 'Masuk', ...held('check_in')! }
     : masukDone ? { key: 'masuk', label: 'Masuk', state: 'done', detail: `Masuk ${dot(last?.check_in_time, last?.work_date)}` }
     : leave ? { key: 'masuk', label: 'Masuk', state: 'rest', detail: leaveText }
     : { key: 'masuk', label: 'Masuk', state: 'open', detail: 'Belum masuk' }
   const pulang: Duty = !i.shelia.loggedIn ? { key: 'pulang', label: 'Pulang', state: 'problem', detail: 'Perlu login' }
     : unknown ? { key: 'pulang', label: 'Pulang', ...unknown }
+    : held('check_out') ? { key: 'pulang', label: 'Pulang', ...held('check_out')! }
     : pulangDone ? { key: 'pulang', label: 'Pulang', state: 'done', detail: `Pulang ${dot(last?.check_out_time, last?.work_date)}` }
     : leave ? { key: 'pulang', label: 'Pulang', state: 'rest', detail: leaveText }
     : !masukDone ? { key: 'pulang', label: 'Pulang', state: 'later', detail: 'Opsional' }

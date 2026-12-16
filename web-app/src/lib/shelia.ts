@@ -54,10 +54,10 @@ export function onUnauthorized(cb: () => void): () => void {
 
 export async function sheliaApi<T = any>(
   path: string,
-  o: { method?: string; json?: unknown; form?: FormData; auth?: boolean; action: string },
+  o: { method?: string; json?: unknown; form?: FormData; auth?: boolean; action: string; headers?: Record<string, string> },
 ): Promise<T> {
   const { method = 'GET', json, form, auth = true, action } = o
-  const headers: Record<string, string> = { Accept: 'application/json', 'Accept-Language': 'id' }
+  const headers: Record<string, string> = { Accept: 'application/json', 'Accept-Language': 'id', ...o.headers }
   const token = getToken()
   if (auth && token) headers.Authorization = `Bearer ${token}`
 

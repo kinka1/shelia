@@ -45,6 +45,15 @@ describe('dayModel', () => {
     expect(d.next).toBe('done')
   })
 
+  it('a check-in held for the face check reads as waiting, a retake as open', () => {
+    const wait = dayModel(input({ shelia: { loggedIn: true, today: notIn, check: { kind: 'check_in', status: 'pending' } } }))
+    expect(duty(wait, 'masuk')).toMatchObject({ state: 'later', detail: 'Menunggu verifikasi wajah' })
+    const retake = dayModel(input({ shelia: { loggedIn: true, today: notIn, check: { kind: 'check_in', status: 'retake_needed' } } }))
+    expect(duty(retake, 'masuk')).toMatchObject({ state: 'open', detail: 'Perlu foto ulang' })
+    const out = dayModel(input({ now: at('17:30'), shelia: { loggedIn: true, today: inNow, check: { kind: 'check_out', status: 'pending' } } }))
+    expect(duty(out, 'pulang')).toMatchObject({ state: 'later', detail: 'Menunggu verifikasi wajah' })
+  })
+
   it('everything done: open 0 and the done panel', () => {
     const d = dayModel(input({ now: at('17:10'), shelia: { loggedIn: true, today: allIn }, mh: { connected: true, sentAt: '13.05' } }))
     expect(duty(d, 'pulang')).toMatchObject({ state: 'done', detail: 'Pulang 17.05' })

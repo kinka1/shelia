@@ -45,7 +45,7 @@ const TITLES: Record<string, string> = {
   'POST /api/auth/logout': 'Keluar',
   'POST /api/attendance-integration/user/today': 'Cek status hari ini',
   'GET /api/v2/attendance/shifts/available': 'Ambil daftar shift',
-  'POST /api/v2/attendance/face/verify': 'Verifikasi wajah',
+  'POST /api/v2/attendance/user/today': 'Status verifikasi wajah',
   'POST /api/v2/attendance/check-in': 'Kirim absen masuk',
   'POST /api/v2/attendance/check-out': 'Kirim absen pulang',
   'GET /maganghub-api/v1/daily-logs': 'Ambil log MagangHub',
