@@ -53,6 +53,8 @@ export function SheliaCard({ today, shifts, loading, reload, error, check = null
   const blockedOutside = !!today?.is_outside_location && today?.allow_outside_site === false
   // One key per selfie: a double tap or a retry of the same send writes once (Shelia's Idempotency-Key).
   const idem = useMemo(() => crypto.randomUUID(), [photo]) // eslint-disable-line react-hooks/exhaustive-deps
+  // A new verdict wants a new selfie: an old one (and its key) would only replay the earlier answer.
+  useEffect(() => { setPhoto(null) }, [check?.id, check?.status])
   const recent: string[] = today?.required_note && Array.isArray(today.recent_reasons) ? today.recent_reasons.filter(Boolean).map(String) : []
 
   /** Sends a clock; on a face site the answer holds a queued face check, tracked until its verdict. */
@@ -76,7 +78,8 @@ export function SheliaCard({ today, shifts, loading, reload, error, check = null
       const e2 = err as ApiError
       if (e2.status === 401) return
       setFormError(errorText(e2))
-      if (e2.code && RELOAD_CODES.has(e2.code)) void reload()
+      // A refused retake or bypass may mean the check moved on (HR took it): read the day again.
+      if (check || (e2.code && RELOAD_CODES.has(e2.code))) void reload()
     } finally {
       setBusy('')
     }
@@ -105,7 +108,7 @@ export function SheliaCard({ today, shifts, loading, reload, error, check = null
     today?.distance_meters != null && !outside && 'di dalam area',
   ].filter(Boolean).join(' · ')
   // check-out still pending → keep the form open so the afternoon action isn't hidden
-  const done = sheliaDone(today) && kind !== 'check_out'
+  const done = sheliaDone(today) && kind !== 'check_out' && !check // an open face check always shows
   const sessions: any[] = Array.isArray(today?.sessions) ? today.sessions : []
   const last = sessions[sessions.length - 1]
   const inAt = fmtTime(last?.check_in_time, last?.work_date)

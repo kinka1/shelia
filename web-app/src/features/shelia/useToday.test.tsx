@@ -23,7 +23,7 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); localStorage.clear(
 describe('useToday face queue', () => {
   it('finds the open check on load, so a closed page resumes the wait', async () => {
     stub(() => ({ mine: check(), check: check() }))
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] }) // the 5 s poll only
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true }) // the 5 s poll
     const h = renderHook(() => useToday())
     await vi.waitFor(() => expect(h.result.current.check?.id).toBe('c1'))
   })
@@ -32,7 +32,7 @@ describe('useToday face queue', () => {
     let verdict: FaceCheck = check()
     const f = stub(() => ({ mine: verdict.status === 'pending' ? verdict : null, check: verdict }))
     const ok = vi.spyOn(toast, 'success')
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] }) // the 5 s poll only
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true }) // the 5 s poll
     const h = renderHook(() => useToday())
     await vi.waitFor(() => expect(h.result.current.check?.status).toBe('pending'))
     const before = v2(f).length
@@ -48,7 +48,7 @@ describe('useToday face queue', () => {
   it('a retake stops the polling and keeps the check for the card', async () => {
     let verdict: FaceCheck = check()
     const f = stub(() => ({ mine: verdict, check: verdict }))
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] }) // the 5 s poll only
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true }) // the 5 s poll
     const h = renderHook(() => useToday())
     await vi.waitFor(() => expect(h.result.current.check?.status).toBe('pending'))
     verdict = check({ status: 'retake_needed', attempts_remaining: 2 })
@@ -59,11 +59,52 @@ describe('useToday face queue', () => {
     expect(v2(f).length).toBe(n)
   })
 
+  it('stops polling and forgets the check after logout', async () => {
+    const f = stub(() => ({ mine: check(), check: check() }))
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+    const h = renderHook(({ on }) => useToday(on), { initialProps: { on: true } })
+    await vi.waitFor(() => expect(h.result.current.check?.status).toBe('pending'))
+    h.rerender({ on: false })
+    expect(h.result.current.check).toBeNull()
+    const n = v2(f).length
+    await act(async () => { vi.advanceTimersByTime(20_000) })
+    expect(v2(f).length).toBe(n)
+  })
+
+  it('never starts a read while the last one is still on its way', async () => {
+    let hang = false
+    const f = vi.fn(async (url: string, _init?: RequestInit) => String(url).endsWith('/v2/attendance/user/today')
+      ? (hang ? new Promise<Response>(() => {}) : json({ data: [], face_queue: { mine: check(), check: check() } }))
+      : json({ data: { next_action: 'check_in' } }))
+    vi.stubGlobal('fetch', f)
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+    const h = renderHook(() => useToday())
+    await vi.waitFor(() => expect(h.result.current.check?.status).toBe('pending'))
+    hang = true
+    const n = v2(f).length
+    await act(async () => { vi.advanceTimersByTime(20_000) })
+    expect(v2(f).length).toBe(n + 1)
+  })
+
+  it('a check that is gone ends the wait and reloads', async () => {
+    let gone = false
+    const f = stub(() => (gone ? { mine: null, check: null } : { mine: check(), check: check() }))
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+    const h = renderHook(() => useToday())
+    await vi.waitFor(() => expect(h.result.current.check?.status).toBe('pending'))
+    gone = true
+    const v1 = () => f.mock.calls.filter(([u]) => String(u).endsWith('/attendance-integration/user/today')).length
+    const before = v1()
+    await act(async () => { vi.advanceTimersByTime(5_000) })
+    await vi.waitFor(() => expect(h.result.current.check).toBeNull())
+    await vi.waitFor(() => expect(v1()).toBe(before + 1))
+  })
+
   it('an HR review verdict says so', async () => {
     let verdict: FaceCheck = check({ kind: 'check_out' })
     stub(() => ({ mine: verdict.status === 'pending' ? verdict : null, check: verdict }))
     const info = vi.spyOn(toast, 'info')
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] }) // the 5 s poll only
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true }) // the 5 s poll
     const h = renderHook(() => useToday())
     await vi.waitFor(() => expect(h.result.current.check?.status).toBe('pending'))
     verdict = check({ kind: 'check_out', status: 'hr_review' })

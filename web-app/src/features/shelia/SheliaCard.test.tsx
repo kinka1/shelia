@@ -63,6 +63,29 @@ describe('face queue', () => {
     expect((posted(f)[0][1].body as FormData).has('file_photo')).toBe(true)
   })
 
+  it('a new verdict drops the old selfie, so a retake never resends it', () => {
+    const props = base()
+    const { container, rerender } = render(<SheliaCard {...props} check={check({ status: 'retake_needed' })} />)
+    pick(container)
+    expect(screen.getByRole('button', { name: 'Kirim foto ulang' })).toBeEnabled()
+    rerender(<SheliaCard {...props} check={check({ id: 'c2', status: 'retake_needed' })} />)
+    expect(screen.getByRole('button', { name: 'Kirim foto ulang' })).toBeDisabled()
+  })
+
+  it('a retake shows even when the day reads done (a second session)', () => {
+    const done = { ...today, status: 'checked_in', next_action: 'check_in' }
+    render(<SheliaCard {...base()} today={done} check={check({ status: 'retake_needed' })} />)
+    expect(screen.getByRole('button', { name: 'Kirim foto ulang' })).toBeInTheDocument()
+  })
+
+  it('a refused bypass reloads, so a check HR already took does not stay on screen', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json({ status: 'error', message: 'Ambil selfie untuk absen.', error_code: 'ERR-HR-028' }, 422)))
+    const props = base()
+    render(<SheliaCard {...props} check={check({ status: 'retake_needed', bypass_allowed: true, bypass_token: 'bt' })} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Absen tanpa verifikasi wajah (ditinjau HR)' }))
+    await waitFor(() => expect(props.reload).toHaveBeenCalled())
+  })
+
   it('after three failures it offers a clock without the face, for HR review', async () => {
     const f = vi.fn(async () => json({ status: 'success', data: { id: 'a1' } }))
     vi.stubGlobal('fetch', f)

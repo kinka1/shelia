@@ -42,25 +42,33 @@ export function useToday(enabled = true) {
     }
   }, [])
 
-  useEffect(() => { if (enabled) void reload() }, [reload, enabled])
+  useEffect(() => { if (enabled) void reload(); else setCheck(null) }, [reload, enabled]) // logged out: no check to follow
 
   // Poll a pending check; a verdict ends the wait. A retake waits for the employee, so no polling then.
   const pendingId = check?.status === 'pending' ? check.id : null
   const reloadRef = useRef(reload)
   reloadRef.current = reload
   useEffect(() => {
-    if (!pendingId) return
-    const t = setInterval(async () => {
-      let c: FaceCheck | null
-      try { const q = await readQueue(pendingId); c = q.check ?? q.mine } catch { return } // next tick
-      if (!c) return
-      const what = `Absen ${c.kind === 'check_in' ? 'masuk' : 'pulang'} tercatat${c.clock_time ? ` ${clockOf(c.clock_time)}` : ''}`
-      if (c.status === 'verified') { toast.success(`${what}.`); setCheck(null); void reloadRef.current() }
-      else if (c.status === 'hr_review') { toast.info(`${what}, menunggu konfirmasi HR.`); setCheck(null); void reloadRef.current() }
-      else setCheck(c)
-    }, POLL)
-    return () => clearInterval(t)
-  }, [pendingId])
+    if (!pendingId || !enabled) return
+    // One read at a time: the next starts 5 s after the last answer, and nothing acts after the cleanup.
+    let live = true
+    let t: ReturnType<typeof setTimeout>
+    const tick = async () => {
+      let c: FaceCheck | null | undefined
+      try { const q = await readQueue(pendingId); c = q.check ?? q.mine } catch { c = undefined } // try again next tick
+      if (!live) return
+      if (c === null) { setCheck(null); void reloadRef.current(); return } // the check is gone: read the day again
+      if (c) {
+        const what = `Absen ${c.kind === 'check_in' ? 'masuk' : 'pulang'} tercatat${c.clock_time ? ` ${clockOf(c.clock_time)}` : ''}`
+        if (c.status === 'verified') { toast.success(`${what}.`); setCheck(null); void reloadRef.current(); return }
+        if (c.status === 'hr_review') { toast.info(`${what}, menunggu konfirmasi HR.`); setCheck(null); void reloadRef.current(); return }
+        setCheck(c)
+      }
+      t = setTimeout(tick, POLL)
+    }
+    t = setTimeout(tick, POLL)
+    return () => { live = false; clearTimeout(t) }
+  }, [pendingId, enabled])
 
   return { today, shifts, loading, reload, error, check, setCheck }
 }
